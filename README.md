@@ -10,8 +10,9 @@ transactions, migrations, and deployment.
 ### Project-wide
 
 - [`general.md`](general.md) — rules every task follows: precedence, mutation
-  authority, code context with Trail-Code, proof, honest reporting, secrets,
-  dependencies, Git, migrations, and definition of done.
+  authority, code context with Trail-Code, command output through RTK, proof,
+  honest reporting, secrets, dependencies, Git, migrations, and definition of
+  done.
 - [`harness.md`](harness.md) — repository setup, `AGENTS.md`, README,
   documentation, ADRs, planning, CI, hooks, and runbooks. Agents read it only
   for setup or process work, and it defers to a repository's own harness.

@@ -45,8 +45,8 @@ outcomes. In that case, obtain human authority before choosing.
 - In read-only work, MUST NOT edit files, install dependencies, run migrations,
   or initialize tool state. Prefer non-mutating commands and avoid commands
   known to write caches, lockfiles, or generated files. Installing Trail-Code
-  and building its ignored `graft/` map (§4) are allowed in every task; they
-  change no tracked file.
+  and RTK and building the ignored `graft/` map (§4) are allowed in every
+  task; they change no tracked file.
 - In change work, modify only what the requested outcome needs and preserve
   unrelated work in the tree.
 - When the opt-in `guidelines/tutor.md` is installed, the owner writes the
@@ -82,6 +82,24 @@ graft) to find code before grepping or opening files:
 4. Before changing a file, read the learnings in `.trail/learnings/` that list
    it under `touches`. Save a learning with `trail note` only when the owner
    asks, and never edit an existing one.
+
+Run shell commands through [RTK](https://github.com/rtk-ai/rtk) (`rtk`, Rust
+Token Killer), which shortens their output before it enters the context:
+
+1. If `rtk gain` does not print a savings report, install RTK first:
+   `brew install rtk` where Homebrew exists, otherwise
+   `curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh`,
+   which installs to `~/.local/bin` and verifies the release checksum. A
+   different crate is also named `rtk`; `rtk gain` tells them apart. If the
+   install fails, report why and run commands without the prefix.
+2. Prefix every command you run with `rtk`, such as `rtk git status`,
+   `rtk go test ./...`, or `rtk pnpm lint`. RTK passes commands it has no
+   filter for through unchanged and keeps every exit code.
+3. Run `rtk bypass <command>` when the complete output matters: a file or diff
+   you will edit or apply from, checksums, or output another program parses.
+4. Keep `rtk` out of the project: never write it into scripts, manifests,
+   Makefiles, CI, Dockerfiles, or documentation. Leave `rtk init` to the owner;
+   it changes agent configuration for every repository.
 
 ## 5. Normative Authority and Observed Truth
 
