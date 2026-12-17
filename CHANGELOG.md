@@ -25,6 +25,11 @@ All notable changes to this project are documented here. Releases follow
 - `preferences.md` §9 sets one comment policy for every stack: no comment
   unless it carries critical information the code cannot show. The JavaScript,
   TypeScript, and Go guides point to it instead of restating their own rules.
+- `general.md` §4 makes agents find code with Trail-Code (`trail`, formerly
+  graft). An agent installs the CLI when it is missing, builds the `graft/` map
+  without touching tracked files, reads the `.trail/learnings/` on the files it
+  changes, and runs `trail check` before committing (§10). §3 allows the
+  install and the map build in read-only work.
 
 ### Changed
 
