@@ -44,7 +44,9 @@ outcomes. In that case, obtain human authority before choosing.
   or missing check MUST NOT be treated as permission to fix it.
 - In read-only work, MUST NOT edit files, install dependencies, run migrations,
   or initialize tool state. Prefer non-mutating commands and avoid commands
-  known to write caches, lockfiles, or generated files.
+  known to write caches, lockfiles, or generated files. Installing Trail-Code
+  and building its ignored `graft/` map (§4) are allowed in every task; they
+  change no tracked file.
 - In change work, modify only what the requested outcome needs and preserve
   unrelated work in the tree.
 - When the opt-in `guidelines/tutor.md` is installed, the owner writes the
@@ -60,6 +62,26 @@ Expand to architecture, ADRs, schemas, and adjacent code only when the task
 needs them. Stop when enough authoritative evidence exists to act. Do not read
 the whole repository by default; skip archives, generated output, dependencies,
 and caches.
+
+Use [Trail-Code](https://github.com/trailhq/Trail-Code) (`trail`, formerly
+graft) to find code before grepping or opening files:
+
+1. If `command -v trail` finds nothing, install it first with
+   `npm install -g @trailhq/trail-code` (Node 22.3 or newer). Do not use
+   `sudo`. If the install fails, report why and fall back to normal search.
+2. If the repository has no `graft/` map, build one without touching tracked
+   files: add `/graft/` to the file `git rev-parse --git-path info/exclude`
+   prints, then run `trail build --no-gitignore --no-ignore`. Leave
+   `trail init` to the owner; it rewrites agent wiring, including files
+   outside the repository.
+3. Query the map: `trail ask "<task>" --source` for where code lives,
+   `trail callers <symbol> --depth 2` before changing a shared symbol,
+   `trail grep "<literal>"` when every occurrence matters,
+   `trail skeleton <file>` for a file's API, and `trail map` in an unfamiliar
+   repository. Open source files only at the spans it returns.
+4. Before changing a file, read the learnings in `.trail/learnings/` that list
+   it under `touches`. Save a learning with `trail note` only when the owner
+   asks, and never edit an existing one.
 
 ## 5. Normative Authority and Observed Truth
 
@@ -133,6 +155,9 @@ unpinned remote scripts, abandoned packages, and dependencies for trivial code.
 - Preserve unrelated work. Stage only intended files.
 - Commit according to the repository's instructions; when they say nothing,
   commit only when asked.
+- When the repository has `.trail/`, run `trail check` before committing,
+  pushing, or opening a pull request. Fix each conflict it reports, or state
+  the reason in the commit message or pull request description.
 - Keep commits coherent and reviewable. Separate generated or mechanical changes
   when that helps review.
 - Do not rewrite shared history without explicit authority.
