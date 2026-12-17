@@ -30,6 +30,9 @@ All notable changes to this project are documented here. Releases follow
   without touching tracked files, reads the `.trail/learnings/` on the files it
   changes, and runs `trail check` before committing (§10). §3 allows the
   install and the map build in read-only work.
+- `general.md` §4 has agents run every shell command through RTK (`rtk`),
+  installing it first when `rtk gain` fails. `rtk bypass` covers output that
+  must stay complete, and `rtk` never goes into project files.
 
 ### Changed
 
