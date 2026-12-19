@@ -1,3 +1,5 @@
+# ai-guideline
+
 <!-- graft:start -->
 ## Graft — repo context graph
 
