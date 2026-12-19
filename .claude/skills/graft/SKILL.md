@@ -19,7 +19,7 @@ answer; don't chain tools hoping for more. Most tasks need one call.**
 
 ## The tools
 
-### 1 · `graft ask "<question>" --source`: locate + understand (the default)
+### 1 · `trail ask "<question>" --source`: locate + understand (the default)
 
 Ranked retrieval over the graph, routed automatically between prose nodes and
 the wiring graph, returning the top hits with exact `file:line`.
@@ -34,7 +34,7 @@ the wiring graph, returning the top hits with exact `file:line`.
   distinct sub-aspect, never the same question reworded. Few or weak hits mean
   switch tool (grep / skeleton / callers), don't re-ask.
 
-### 2 · `graft grep "<pattern>"`: exhaustive find
+### 2 · `trail grep "<pattern>"`: exhaustive find
 
 Regex (or `--fixed` for a literal) over every indexed file, hits **grouped by
 enclosing symbol** and ranked by coupling; it also reports files it couldn't read.
@@ -45,12 +45,12 @@ enclosing symbol** and ranked by coupling; it also reports files it couldn't rea
 - Search a **short symbol name or literal**, not a full guessed signature: an
   over-specific regex (`func (s *Server) GenerateHandler`) returns nothing even
   when the code is indexed. If a grep misses, **loosen it** (drop the receiver
-  and signature, keep the bare name) and retry `graft grep` — do NOT switch to
+  and signature, keep the bare name) and retry `trail grep` — do NOT switch to
   raw `grep -rn`, which is slower and unranked.
 - `-i` case-insensitive; `--in <path>` scopes to a subtree. Raw `grep -rn` is
   only for files graft genuinely doesn't index (docs, configs, brand-new files).
 
-### 3 · `graft skeleton <file>`: a file's API at a glance
+### 3 · `trail skeleton <file>`: a file's API at a glance
 
 Signatures-only view of one file (every function / method / type with its span)
 in ~200 tokens, ~10x cheaper than reading the file.
@@ -59,7 +59,7 @@ in ~200 tokens, ~10x cheaper than reading the file.
   editing or wiring into it. One skeleton is the whole answer for a file; don't
   re-skeleton the same file, and don't skeleton every file `map` already named.
 
-### 4 · `graft callers <symbol>`: the exact edges
+### 4 · `trail callers <symbol>`: the exact edges
 
 Precomputed call/reference edges, not a text search. Symbol can be bare
 (`Foo`), qualified (`Class.method`), or package-qualified (`pkg.Fn`).
@@ -74,7 +74,7 @@ Precomputed call/reference edges, not a text search. Symbol can be bare
   multi-file change**: it surfaces the sibling and downstream files (platform
   variants, a module you must split out) that a single-file edit would miss.
 
-### 5 · `graft map`: orientation for an unfamiliar repo or area
+### 5 · `trail map`: orientation for an unfamiliar repo or area
 
 A token-budgeted tour: directory clusters, per-directory hubs, and global
 hotspots, straight from the wiring graph.
@@ -83,7 +83,7 @@ hotspots, straight from the wiring graph.
   `map` alone is the answer: read the hub cards it names; do NOT then skeleton
   or ask your way through every subsystem it lists. `--max-dirs N` widens it.
 
-### 6 · Lifecycle: `graft build` / `graft check`
+### 6 · Lifecycle: `trail build` / `trail build --check`
 
 Every tool above refreshes the graph itself before answering, so what those tools
 return always describes the code as it is right now — including edits you just made
@@ -95,28 +95,28 @@ they can lag. The tools above never do — prefer them, and treat a card's spans
 stale if you have edited that file this turn.
 
 `build` is for the LLM layer (`--deep` adds a concept map; skip unless asked);
-`check` fails when `graft/` is stale, for CI.
+`build --check` fails when `graft/` is stale, for CI.
 
 ## Scenarios: the shortest path through a coding task
 
 | When you're… | Reach for | Calls |
 |---|---|---|
-| Onboarding / "explain this codebase" | `graft map`, then read the named hub cards | 1 |
-| Understanding a flow ("how does X work") | `graft ask "<flow>" --source` | 1 |
-| Finding where a change belongs | `graft ask "where is <behavior>" --source` | 1 |
-| Editing a symbol you can already name | `graft grep "<symbol>"`, edit at the `file:line` (skip `ask` — you know where it is) | 1 |
-| Renaming / deleting / changing a signature | `graft callers <sym> --depth 2` first | 1 |
-| Refactor / multi-file change (before editing) | `graft callers <sym> --depth all` — map every connected file, don't stop at the first | 1 |
-| "What does this depend on?" | `graft callers <sym> --direction out` | 1 |
-| Finding every occurrence of a pattern | `graft grep "<literal>"` | 1 |
-| "What's the API of this file?" | `graft skeleton <file>` | 1 |
-| Debugging a failure in area X | `graft ask "<symptom>" --source`, then `callers` on the suspect | 1–2 |
-| Judging a diff's risk before merge | `graft callers <changed sym> --depth 2` | 1 / symbol |
+| Onboarding / "explain this codebase" | `trail map`, then read the named hub cards | 1 |
+| Understanding a flow ("how does X work") | `trail ask "<flow>" --source` | 1 |
+| Finding where a change belongs | `trail ask "where is <behavior>" --source` | 1 |
+| Editing a symbol you can already name | `trail grep "<symbol>"`, edit at the `file:line` (skip `ask` — you know where it is) | 1 |
+| Renaming / deleting / changing a signature | `trail callers <sym> --depth 2` first | 1 |
+| Refactor / multi-file change (before editing) | `trail callers <sym> --depth all` — map every connected file, don't stop at the first | 1 |
+| "What does this depend on?" | `trail callers <sym> --direction out` | 1 |
+| Finding every occurrence of a pattern | `trail grep "<literal>"` | 1 |
+| "What's the API of this file?" | `trail skeleton <file>` | 1 |
+| Debugging a failure in area X | `trail ask "<symptom>" --source`, then `callers` on the suspect | 1–2 |
+| Judging a diff's risk before merge | `trail callers <changed sym> --depth 2` | 1 / symbol |
 | Working inside one repo of a monorepo | add `--in <scope>/` to ask / grep / callers | n/a |
 
 In a multi-repo workspace, graft ranks fairly so the biggest repo can't drown
 the rest, and every hit carries a `[scope/]` label naming its sub-project; when
-you already know where you're working, narrow with `graft ask "<task>" --in <scope>/`.
+you already know where you're working, narrow with `trail ask "<task>" --in <scope>/`.
 
 ## Spend the fewest calls
 
@@ -124,14 +124,14 @@ you already know where you're working, narrow with `graft ask "<task>" --in <sco
   cite straight from it. The spans are generated from source and authoritative;
   don't re-open or re-grep files to "double-check".
 - When the task already names the file or symbol to change, go straight there:
-  `graft grep "<symbol>"` for the exact `file:line`, then edit. Reserve
-  `graft ask` for when you don't yet know where the code lives — an `ask`
+  `trail grep "<symbol>"` for the exact `file:line`, then edit. Reserve
+  `trail ask` for when you don't yet know where the code lives — an `ask`
   round-trip is wasted on a target you can already name.
 - Trust the answer and act. Reach for a second tool only when the first genuinely
   fell short: weak hits, a truncated span, or a need to be exhaustive.
 - If graft names a path that isn't on disk, its index is ahead of your checkout
-  (a branch switch or unpulled move). Don't read the missing file — `graft grep`
-  the symbol to find where it lives now, or run `graft build` to refresh.
+  (a branch switch or unpulled move). Don't read the missing file — `trail grep`
+  the symbol to find where it lives now, or run `trail build` to refresh.
 
 ## Report what graft saved, every turn
 
@@ -164,7 +164,7 @@ total is parsed from.
   `graft/INDEX.md` indexes the nodes), but the tools above are faster and
   exhaustive where it matters, so reach for them first.
 
-When the graft MCP server is connected, these are exposed as tools too:
-`graft_find_code`, `graft_find_all`, `graft_file_api`, `graft_trace_calls` (with
-`direction` / `depth`), `graft_repo_map`, `graft_check_freshness`. Use whichever surface is
+When the trail MCP server is connected, these are exposed as tools too:
+`trail_find_code`, `trail_find_all`, `trail_file_api`, `trail_trace_calls` (with
+`direction` / `depth`), `trail_repo_map`, `trail_check_freshness`. Use whichever surface is
 available; the guidance is identical.
