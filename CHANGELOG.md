@@ -33,6 +33,20 @@ All notable changes to this project are documented here. Releases follow
 - `general.md` §4 has agents run every shell command through RTK (`rtk`),
   installing it first when `rtk gain` fails. `rtk bypass` covers output that
   must stay complete, and `rtk` never goes into project files.
+- The managed `AGENTS.md` block now carries rule checklists from
+  `checklists/`: a core list for every task plus one for each detected
+  language, about 700 words that agents see without opening another file. The
+  last item has the agent re-read its diff against them and report each one,
+  which `general.md` §12 now requires before work is done.
+- `--configs` adds the owner's `.golangci.yml` (import groups through
+  `goimports` local prefixes, `errorlint`, and `nolintlint`) and
+  `.prettierrc.json` to workspaces that have no config of their own.
+- `--local` lists everything the installer writes in `.git/info/exclude`, for
+  repositories where the guidelines must not be committed. Files Git already
+  tracks get a warning instead.
+- `evals/` runs any coding agent on a fixed Go task in a fresh repository and
+  scores its diff on behavior and on the rules a script can check. CI tests the
+  checker against a reference solution and one break per rule.
 
 ### Changed
 
@@ -51,6 +65,9 @@ All notable changes to this project are documented here. Releases follow
 - The agent ignore template anchors root-only build directories, covers more
   secret files, and keeps example env files visible.
 - The installer warns when `.agents/` is ignored by Git.
+- This repository's own Claude Code, Cursor, Gemini, and OpenCode wiring now
+  calls `trail` instead of `graft`, and its hook shims no longer hard-code one
+  machine's paths.
 
 ### Added
 
