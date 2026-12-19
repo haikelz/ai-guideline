@@ -5,6 +5,12 @@ All notable changes to this project are documented here. Releases follow
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-19
+
+The installer no longer writes every agent ignore file by default: pass
+`--ignore-agent <agent>` to create the one your agent reads. This is the
+incompatible change behind the major version.
+
 ### Added
 
 - Opt-in `guidelines/tutor.md` (`--include tutor`): the agent explains while
@@ -129,6 +135,7 @@ All notable changes to this project are documented here. Releases follow
 - Linux and macOS continuous-integration validation.
 - Reproducible tagged-release archive workflow.
 
-[Unreleased]: https://github.com/haikelz/ai-guideline/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/haikelz/ai-guideline/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/haikelz/ai-guideline/releases/tag/v2.0.0
 [1.1.0]: https://github.com/haikelz/ai-guideline/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/haikelz/ai-guideline/releases/tag/v1.0.0

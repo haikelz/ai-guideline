@@ -11,7 +11,7 @@ readonly WORKSPACE_STATE_REL='.agents/.ai-guideline-workspaces'
 readonly OVERRIDE_CONFIG='.ai-guideline.conf'
 readonly CHECKSUMS_FILE='CHECKSUMS.sha256'
 readonly DEFAULT_REMOTE_ROOT='https://raw.githubusercontent.com/haikelz/ai-guideline'
-readonly INSTALLER_VERSION='1.1.0'
+readonly INSTALLER_VERSION='2.0.0'
 
 local_source_dir=''
 script_path=${BASH_SOURCE[0]:-}
