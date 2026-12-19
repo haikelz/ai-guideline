@@ -48,6 +48,7 @@ show_version=0
 explain=0
 workspace_instructions=0
 install_configs=0
+local_install=0
 workspace_arg=''
 include_args=()
 exclude_args=()
@@ -78,6 +79,9 @@ Options:
                      workspace has none: .golangci.yml for Go modules and
                      .prettierrc.json for JavaScript packages. Existing
                      configs are never changed.
+  --local            Keep everything the installer writes out of Git by
+                     listing it in .git/info/exclude. For repositories where
+                     the guidelines must not be committed.
   --version          Print the installer version and exit.
   -h, --help         Show this help text.
 
@@ -138,6 +142,9 @@ while (($#)); do
       ;;
     --configs)
       install_configs=1
+      ;;
+    --local)
+      local_install=1
       ;;
     --version)
       show_version=1
@@ -213,6 +220,11 @@ fi
 readonly REPOSITORY_ROOT TARGET
 if [[ -n "$local_source_dir" && "$TARGET" == "$local_source_dir" ]]; then
   printf 'install.sh: refusing to install into the guideline source repository\n' >&2
+  exit 2
+fi
+if ((local_install)) &&
+  [[ "$(git -C "$TARGET" rev-parse --is-inside-work-tree 2>/dev/null)" != 'true' ]]; then
+  printf 'install.sh: --local needs a Git working tree at the target\n' >&2
   exit 2
 fi
 
@@ -972,6 +984,9 @@ if ((install_configs)); then
     printf '  none; every detected workspace already has its own\n'
   fi
 fi
+if ((local_install)); then
+  printf 'Local mode: installed files are listed in .git/info/exclude\n'
+fi
 if ((workspace_instructions)); then
   printf 'Workspace instruction files:\n'
   workspace_count=0
@@ -1290,8 +1305,40 @@ if ((${#ignore_files[@]})); then
   done
 fi
 
+if ((local_install)); then
+  local_paths=('.agents/' 'AGENTS.md')
+  if [[ -f "$TARGET/GEMINI.md" ]]; then
+    local_paths+=('GEMINI.md')
+  fi
+  if ((${#ignore_files[@]})); then
+    local_paths+=("${ignore_files[@]}")
+  fi
+  if ((${#config_destinations[@]})); then
+    for destination in "${config_destinations[@]}"; do
+      local_paths+=("${destination#"$TARGET/"}")
+    done
+  fi
+  if ((workspace_instructions)); then
+    for index in "${!workspace_paths[@]}"; do
+      [[ "${workspace_paths[$index]}" != '.' && -n "${workspace_stacks[$index]}" ]] || continue
+      local_paths+=("${workspace_paths[$index]}/AGENTS.md")
+    done
+  fi
+
+  exclude_file=$(git -C "$TARGET" rev-parse --path-format=absolute --git-path info/exclude)
+  target_prefix=$(git -C "$TARGET" rev-parse --show-prefix)
+  mkdir -p "$(dirname "$exclude_file")"
+  touch "$exclude_file"
+  for local_path in "${local_paths[@]}"; do
+    if [[ -n "$(git -C "$TARGET" ls-files -- "$local_path")" ]]; then
+      printf 'Warning: %s is tracked by Git; --local cannot hide changes to it.\n' "$local_path" >&2
+      continue
+    fi
+    exclude_line="/$target_prefix$local_path"
+    grep -Fxq -- "$exclude_line" "$exclude_file" || printf '%s\n' "$exclude_line" >>"$exclude_file"
+  done
 # ponytail: warn only; the owner decides whether to commit .agents/.
-if git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 &&
+elif git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 &&
   git -C "$TARGET" check-ignore -q .agents/general.md; then
   printf 'Warning: .agents/ is ignored by Git; AGENTS.md will link to missing files in fresh clones, CI, and worktrees.\n' >&2
 fi

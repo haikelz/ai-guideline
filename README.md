@@ -212,6 +212,18 @@ Commit `.agents/` with the project. If Git ignores it, `AGENTS.md` links to
 files that do not exist in fresh clones, CI, or worktrees; the installer prints a
 warning in that case.
 
+When the guidelines must stay out of a repository's history, such as a client or
+company project, install with `--local`. The installer then lists `.agents/`,
+`AGENTS.md`, `GEMINI.md`, the ignore file, and any config file it wrote in
+`.git/info/exclude`, so `git status` stays clean and nothing is committed. Only
+your clone sees the guidelines. A file Git already tracks, such as a team
+`AGENTS.md`, cannot be hidden this way; the installer warns and leaves it
+visible.
+
+```bash
+./install.sh --local /path/to/company-project
+```
+
 ### Rule checklists
 
 Agents skip guideline files they are only pointed to, so the managed block also

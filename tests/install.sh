@@ -542,6 +542,44 @@ assert_no_file "$existing_configs/api/.golangci.yml"
 assert_no_file "$existing_configs/web/.prettierrc.json"
 assert_no_file "$existing_configs/site/.prettierrc.json"
 
+local_repo="$work/local-repo"
+mkdir -p "$local_repo/services/api"
+git -C "$local_repo" init -q
+printf 'module example.com/api\n' >"$local_repo/services/api/go.mod"
+printf '{"devDependencies":{"typescript":"5.0.0"}}\n' >"$local_repo/package.json"
+git -C "$local_repo" add .
+git -C "$local_repo" -c user.email=test@example.com -c user.name=Test commit -qm init
+"$INSTALLER" --local --configs --ignore-agent cursor --workspace-instructions "$local_repo" >/dev/null
+"$INSTALLER" --local --configs --ignore-agent cursor --workspace-instructions "$local_repo" >/dev/null
+assert_file "$local_repo/.agents/general.md"
+assert_file "$local_repo/services/api/.golangci.yml"
+[[ -z "$(git -C "$local_repo" status --porcelain)" ]] ||
+  fail "--local left files visible to Git: $(git -C "$local_repo" status --porcelain)"
+local_exclude="$local_repo/.git/info/exclude"
+assert_count "$local_exclude" '/.agents/' 1
+assert_line "$local_exclude" '/services/api/AGENTS.md'
+assert_line "$local_exclude" '/services/api/.golangci.yml'
+assert_line "$local_exclude" '/.cursorignore'
+
+tracked_local="$work/tracked-local"
+mkdir -p "$tracked_local/apps/web"
+git -C "$tracked_local" init -q
+printf '# Team rules\n' >"$tracked_local/apps/web/AGENTS.md"
+printf '{"dependencies":{"next":"16.0.0"}}\n' >"$tracked_local/apps/web/package.json"
+git -C "$tracked_local" add .
+git -C "$tracked_local" -c user.email=test@example.com -c user.name=Test commit -qm init
+tracked_local_output=$("$INSTALLER" --local --workspace apps/web "$tracked_local" 2>&1)
+assert_text_contains "$tracked_local_output" 'AGENTS.md is tracked by Git'
+assert_line "$tracked_local/.git/info/exclude" '/apps/web/.agents/'
+assert_not_contains "$tracked_local/.git/info/exclude" '/apps/web/AGENTS.md'
+
+not_git="$work/not-git"
+mkdir -p "$not_git"
+if "$INSTALLER" --local "$not_git" >/dev/null 2>&1; then
+  fail '--local was accepted outside a Git working tree'
+fi
+assert_no_file "$not_git/.agents"
+
 remote_go="$work/remote-go"
 mkdir -p "$remote_go"
 printf 'module example.com/remote\n' >"$remote_go/go.mod"
