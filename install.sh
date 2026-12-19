@@ -47,6 +47,7 @@ ignore_agent=''
 show_version=0
 explain=0
 workspace_instructions=0
+install_configs=0
 workspace_arg=''
 include_args=()
 exclude_args=()
@@ -73,6 +74,10 @@ Options:
   --workspace PATH   Install only for one workspace below the target root.
   --workspace-instructions
                      Manage scoped AGENTS.md blocks in detected workspaces.
+  --configs          Add the owner's formatter and linter configs where a
+                     workspace has none: .golangci.yml for Go modules and
+                     .prettierrc.json for JavaScript packages. Existing
+                     configs are never changed.
   --version          Print the installer version and exit.
   -h, --help         Show this help text.
 
@@ -130,6 +135,9 @@ while (($#)); do
       ;;
     --workspace-instructions)
       workspace_instructions=1
+      ;;
+    --configs)
+      install_configs=1
       ;;
     --version)
       show_version=1
@@ -619,6 +627,51 @@ if contains_word "$all_stacks" 'javascript-typescript'; then
   checklists+=('checklists/javascript-typescript.md')
 fi
 
+config_destinations=()
+config_templates=()
+config_modules=()
+
+has_any_file() {
+  local dir=$1
+  shift
+  local name
+  for name in "$@"; do
+    [[ -e "$dir/$name" ]] && return 0
+  done
+  return 1
+}
+
+if ((install_configs)); then
+  for index in "${!workspace_paths[@]}"; do
+    workspace=${workspace_paths[$index]}
+    stacks=${workspace_stacks[$index]}
+    workspace_dir=$TARGET
+    [[ "$workspace" == '.' ]] || workspace_dir="$TARGET/$workspace"
+    if contains_word "$stacks" 'go' && [[ -f "$workspace_dir/go.mod" ]] &&
+      ! has_any_file "$workspace_dir" \
+        .golangci.yml .golangci.yaml .golangci.toml .golangci.json; then
+      module=$(awk '$1 == "module" { print $2; exit }' "$workspace_dir/go.mod")
+      if [[ -n "$module" ]]; then
+        config_destinations+=("$workspace_dir/.golangci.yml")
+        config_templates+=('templates/golangci.yml')
+        config_modules+=("$module")
+      fi
+    fi
+    if contains_word "$stacks" 'javascript-typescript' &&
+      [[ -f "$workspace_dir/package.json" ]] &&
+      ! grep -q '"prettier"[[:space:]]*:' "$workspace_dir/package.json" &&
+      ! has_any_file "$workspace_dir" \
+        .prettierrc .prettierrc.json .prettierrc.json5 .prettierrc.yml \
+        .prettierrc.yaml .prettierrc.toml .prettierrc.js .prettierrc.cjs \
+        .prettierrc.mjs .prettierrc.ts prettier.config.js prettier.config.cjs \
+        prettier.config.mjs prettier.config.ts biome.json biome.jsonc; then
+      config_destinations+=("$workspace_dir/.prettierrc.json")
+      config_templates+=('templates/prettierrc.json')
+      config_modules+=('')
+    fi
+  done
+fi
+
 ignore_files=()
 
 if ((skip_ignore_files)) && [[ -n "$ignore_agent" ]]; then
@@ -693,7 +746,11 @@ if [[ -z "$source_dir" ]]; then
       "$source_dir/$CHECKSUMS_FILE"
   fi
 
-  for source_rel in "${checklists[@]}"; do
+  remote_extras=("${checklists[@]}")
+  if ((${#config_templates[@]})); then
+    remote_extras+=("${config_templates[@]}")
+  fi
+  for source_rel in "${remote_extras[@]}"; do
     mkdir -p "$source_dir/$(dirname "$source_rel")"
     if ! curl -fsSL --retry 3 "$remote_base_url/$source_rel" -o "$source_dir/$source_rel"; then
       printf 'install.sh: failed to download %s\n' "$source_rel" >&2
@@ -905,6 +962,16 @@ if ((${#ignore_files[@]})); then
   printf 'Agent ignore files:\n'
   printf '  %s\n' "${ignore_files[@]}"
 fi
+if ((install_configs)); then
+  printf 'Config files:\n'
+  if ((${#config_destinations[@]})); then
+    for destination in "${config_destinations[@]}"; do
+      printf '  %s\n' "${destination#"$TARGET/"}"
+    done
+  else
+    printf '  none; every detected workspace already has its own\n'
+  fi
+fi
 if ((workspace_instructions)); then
   printf 'Workspace instruction files:\n'
   workspace_count=0
@@ -930,6 +997,14 @@ for source_rel in "${selected[@]}"; do
     cp "$source_path" "$destination"
   fi
 done
+
+if ((${#config_destinations[@]})); then
+  for index in "${!config_destinations[@]}"; do
+    config_content=$(cat "$source_dir/${config_templates[$index]}")
+    printf '%s\n' "${config_content//__GO_MODULE__/${config_modules[$index]}}" \
+      >"${config_destinations[$index]}"
+  done
+fi
 
 old_manifest="$TARGET/$MANIFEST_REL"
 if [[ -f "$old_manifest" ]]; then

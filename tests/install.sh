@@ -520,15 +520,37 @@ printf 'module example.com/shop\n\ngo 1.24\n' >"$go_configs/go.mod"
 "$INSTALLER" "$go_configs" >/dev/null
 assert_contains "$go_configs/AGENTS.md" '### Go Checklist'
 assert_not_contains "$go_configs/AGENTS.md" '### JavaScript and TypeScript Checklist'
+assert_no_file "$go_configs/.golangci.yml"
+"$INSTALLER" --configs "$go_configs" >/dev/null
+assert_line "$go_configs/.golangci.yml" '        - example.com/shop'
+assert_not_contains "$go_configs/.golangci.yml" '__GO_MODULE__'
+printf '# team config\n' >>"$go_configs/.golangci.yml"
+"$INSTALLER" --configs "$go_configs" >/dev/null
+assert_contains "$go_configs/.golangci.yml" '# team config'
+
+existing_configs="$work/existing-configs"
+mkdir -p "$existing_configs/api" "$existing_configs/web" "$existing_configs/site"
+printf 'module example.com/api\n' >"$existing_configs/api/go.mod"
+printf 'version: "2"\n' >"$existing_configs/api/.golangci.yaml"
+printf '{"devDependencies":{"typescript":"5.0.0"},"prettier":{"semi":false}}\n' \
+  >"$existing_configs/web/package.json"
+printf '{"devDependencies":{"typescript":"5.0.0"}}\n' >"$existing_configs/site/package.json"
+printf '{}\n' >"$existing_configs/site/biome.json"
+configs_output=$("$INSTALLER" --configs "$existing_configs")
+assert_text_contains "$configs_output" 'every detected workspace already has its own'
+assert_no_file "$existing_configs/api/.golangci.yml"
+assert_no_file "$existing_configs/web/.prettierrc.json"
+assert_no_file "$existing_configs/site/.prettierrc.json"
 
 remote_go="$work/remote-go"
 mkdir -p "$remote_go"
 printf 'module example.com/remote\n' >"$remote_go/go.mod"
 (
   cd "$work"
-  AI_GUIDELINE_BASE_URL="file://$ROOT" bash -s -- "$remote_go" <"$INSTALLER"
+  AI_GUIDELINE_BASE_URL="file://$ROOT" bash -s -- --configs "$remote_go" <"$INSTALLER"
 ) >/dev/null
 assert_contains "$remote_go/AGENTS.md" '### Go Checklist'
+assert_line "$remote_go/.golangci.yml" '        - example.com/remote'
 
 tampered_checklist="$work/tampered-checklist"
 tampered_checklist_target="$work/tampered-checklist-target"

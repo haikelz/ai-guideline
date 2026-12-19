@@ -1,0 +1,22 @@
+version: "2"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true
+    goimports:
+      local-prefixes:
+        - __GO_MODULE__
+
+linters:
+  default: standard
+  enable:
+    - errorlint
+    - nolintlint
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true

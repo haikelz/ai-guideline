@@ -22,6 +22,8 @@ transactions, migrations, and deployment.
 - [`checklists/`](checklists) — short rule checklists the installer copies into
   the managed `AGENTS.md` block, so agents see the core rules without opening
   another file.
+- [`templates/`](templates) — the owner's `golangci-lint` and Prettier configs,
+  installed with `--configs`.
 - [`ignores/README.md`](ignores/README.md) — supported coding-agent ignore files,
   shared exclusions, tool mappings, and security limitations.
 - [`CHANGELOG.md`](CHANGELOG.md) — version history and notable behavior changes.
@@ -220,6 +222,22 @@ guidelines stay a reference. The last core item has the agent re-read its diff
 against the checklists and report each item before calling the work done. Each
 line cites the section it summarizes, so the full guideline stays the source of
 truth.
+
+### Formatter and linter configs
+
+Rules a tool can enforce work better as configuration than as prose. With
+`--configs`, the installer adds the owner's configs from
+[`templates/`](templates) where a workspace has none:
+
+| Workspace | File | Enforces |
+| --- | --- | --- |
+| Go module | `.golangci.yml` | `gofmt` with simplify, `goimports` with the module as local prefix (the three import groups), `errorlint`, and `nolintlint` requiring a reason |
+| JavaScript or TypeScript package | `.prettierrc.json` | 2 spaces, 80 columns, double quotes, semicolons, `trailingComma: "all"` |
+
+An existing config is never changed: any `.golangci.*` file skips the Go
+template, and any Prettier config, a `prettier` key in `package.json`, or
+`biome.json` skips the Prettier one. The installer does not add ESLint import
+ordering because it needs a plugin dependency in every project.
 
 ### Context profiles
 
