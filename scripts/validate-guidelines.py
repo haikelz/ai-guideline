@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GUIDELINES = sorted((ROOT / "guidelines").glob("*.md"))
+CHECKLISTS = sorted((ROOT / "checklists").glob("*.md"))
 MARKDOWN_FILES = [
     ROOT / "README.md",
     ROOT / "CHANGELOG.md",
@@ -19,6 +20,7 @@ MARKDOWN_FILES = [
     ROOT / "harness.md",
     ROOT / "ignores" / "README.md",
     *GUIDELINES,
+    *CHECKLISTS,
 ]
 
 

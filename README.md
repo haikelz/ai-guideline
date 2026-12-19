@@ -19,6 +19,9 @@ transactions, migrations, and deployment.
 - [`preferences.md`](preferences.md) — owner's cross-stack quality profile for
   code rhythm, complete-scope cleanup, frontend libraries, interface design,
   natural writing, verification, Git delivery, and comments.
+- [`checklists/`](checklists) — short rule checklists the installer copies into
+  the managed `AGENTS.md` block, so agents see the core rules without opening
+  another file.
 - [`ignores/README.md`](ignores/README.md) — supported coding-agent ignore files,
   shared exclusions, tool mappings, and security limitations.
 - [`CHANGELOG.md`](CHANGELOG.md) — version history and notable behavior changes.
@@ -193,9 +196,9 @@ GEMINI.md                     # only for Gemini projects
     └── <detected-stack>.md
 ```
 
-It also appends or refreshes a bounded block in the target's root `AGENTS.md` so
-coding agents can discover the installed files. Content outside these markers is
-preserved:
+It also appends or refreshes a bounded block in the target's root `AGENTS.md`
+that carries the rule checklists and context profiles. Content outside these
+markers is preserved:
 
 ```text
 <!-- AI-GUIDELINES:BEGIN -->
@@ -206,6 +209,17 @@ preserved:
 Commit `.agents/` with the project. If Git ignores it, `AGENTS.md` links to
 files that do not exist in fresh clones, CI, or worktrees; the installer prints a
 warning in that case.
+
+### Rule checklists
+
+Agents skip guideline files they are only pointed to, so the managed block also
+carries short checklists of the rules agents miss most: one for every task,
+plus one per detected language from [`checklists/`](checklists). They stay in
+the agent's context with `AGENTS.md`, about 700 words in total, while the full
+guidelines stay a reference. The last core item has the agent re-read its diff
+against the checklists and report each item before calling the work done. Each
+line cites the section it summarizes, so the full guideline stays the source of
+truth.
 
 ### Context profiles
 

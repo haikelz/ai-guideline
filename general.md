@@ -204,6 +204,7 @@ Change work is done when:
 - Contracts, schemas, docs, generated output, and runbooks are current where
   affected.
 - No secrets, placeholders, or accidental artifacts were introduced.
-- The final diff and status were reviewed.
-- The report states outcome, changed components, exact proof and results, and
-  remaining uncertainty.
+- The final diff and status were reviewed, including a re-read of the whole
+  diff against the checklist in the managed `AGENTS.md` block.
+- The report states outcome, changed components, exact proof and results, the
+  checklist result, and remaining uncertainty.

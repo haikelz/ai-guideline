@@ -34,9 +34,9 @@ files=(
   'harness.md'
   'ignores/agent.ignore'
 )
-while IFS= read -r guideline; do
-  files+=("$guideline")
-done < <(cd "$ROOT" && printf '%s\n' guidelines/*.md | LC_ALL=C sort)
+while IFS= read -r payload; do
+  files+=("$payload")
+done < <(cd "$ROOT" && printf '%s\n' checklists/*.md guidelines/*.md | LC_ALL=C sort)
 
 tmp=$(mktemp "${TMPDIR:-/tmp}/ai-guideline-checksums.XXXXXX")
 trap 'rm -f "$tmp"' EXIT

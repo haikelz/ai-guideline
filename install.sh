@@ -79,7 +79,7 @@ Options:
 Installed layout:
   .agents/general.md, .agents/preferences.md, .agents/harness.md
   .agents/guidelines/*.md
-  AGENTS.md managed link block
+  AGENTS.md managed block with rule checklists and context profiles
   GEMINI.md importing AGENTS.md, when .gemini/ exists or --ignore-agent gemini
   One selected coding-agent ignore file in the project root
 EOF
@@ -611,6 +611,14 @@ if contains_word "$all_stacks" 'tutor'; then
   add_selected 'guidelines/tutor.md'
 fi
 
+checklists=('checklists/core.md')
+if contains_word "$all_stacks" 'go'; then
+  checklists+=('checklists/go.md')
+fi
+if contains_word "$all_stacks" 'javascript-typescript'; then
+  checklists+=('checklists/javascript-typescript.md')
+fi
+
 ignore_files=()
 
 if ((skip_ignore_files)) && [[ -n "$ignore_agent" ]]; then
@@ -684,6 +692,15 @@ if [[ -z "$source_dir" ]]; then
       'ignores/agent.ignore' \
       "$source_dir/$CHECKSUMS_FILE"
   fi
+
+  for source_rel in "${checklists[@]}"; do
+    mkdir -p "$source_dir/$(dirname "$source_rel")"
+    if ! curl -fsSL --retry 3 "$remote_base_url/$source_rel" -o "$source_dir/$source_rel"; then
+      printf 'install.sh: failed to download %s\n' "$source_rel" >&2
+      exit 2
+    fi
+    verify_checksum "$source_dir/$source_rel" "$source_rel" "$source_dir/$CHECKSUMS_FILE"
+  done
 fi
 
 if [[ ! -f "$source_dir/VERSION" ]]; then
@@ -1038,9 +1055,18 @@ relative_agents_dir() {
   printf '%s\n' "$BEGIN_MARKER"
   printf '## AI Engineering Guidelines\n\n'
   printf '%s\n\n' "Read \`.agents/general.md\` and \`.agents/preferences.md\` for every task. Then select the smallest matching context profile below. Do not read every installed companion by default. Precedence follows \`.agents/general.md\` §2: repository-local instructions win, then the \`haikel-*\` owner profile, then the other guidelines."
+  printf '%s\n\n' "Follow every checklist below on every task, even before opening the files they cite, and check your diff against them before reporting the work as done."
   if contains_word "$all_stacks" 'tutor'; then
     printf '%s\n\n' "**Tutor mode is on.** Read \`.agents/guidelines/tutor.md\` before every task. It decides who writes the code and overrides the change-work rules in \`.agents/general.md\` §3; the other guidelines still decide what good code looks like."
   fi
+  for checklist in "${checklists[@]}"; do
+    awk '
+    NR == 1 && /^# / { print "###" substr($0, 2); next }
+    { print }
+    ' "$source_dir/$checklist"
+    printf '\n'
+  done
+  printf '### Context profiles\n\n'
   render_context_profiles "$all_stacks" '.agents'
   workspace_count=0
   for index in "${!workspace_paths[@]}"; do
