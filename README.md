@@ -442,6 +442,19 @@ guideline. An Echo or Fiber service uses the Go guideline plus its HTTP framewor
 companion; add the GORM and PostgreSQL companion when that persistence stack is
 present. Do not load unrelated framework documents merely because they exist.
 
+## Measuring Agent Compliance
+
+[`evals/`](evals/README.md) runs any coding agent on a fixed Go task in a fresh
+repository with the guidelines installed, then scores the diff on behavior and
+on the rules a script can check: import groups, blank-line rhythm, layering,
+status constants, error wording, commented-out code, and added tests. Run it
+before and after a guideline change to see whether agents follow the new
+version better.
+
+```bash
+evals/run.sh claude -p --permission-mode acceptEdits
+```
+
 ## Releases
 
 The current release is recorded in [`VERSION`](VERSION). Release payload hashes

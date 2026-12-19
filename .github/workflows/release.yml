@@ -28,13 +28,14 @@ jobs:
         run: |
           version=$(cat VERSION)
           test "$GITHUB_REF_NAME" = "v$version"
-          bash -n install.sh tests/install.sh scripts/*.sh
-          shellcheck install.sh tests/install.sh scripts/*.sh
-          shfmt -d -i 2 -ci install.sh tests/install.sh scripts/*.sh
+          bash -n install.sh tests/install.sh scripts/*.sh evals/*.sh
+          shellcheck install.sh tests/install.sh scripts/*.sh evals/*.sh
+          shfmt -d -i 2 -ci install.sh tests/install.sh scripts/*.sh evals/*.sh
           ./scripts/generate-checksums.sh --check
           python3 scripts/validate-guidelines.py
           npx --yes markdownlint-cli2@0.18.1 '**/*.md'
           ./tests/install.sh
+          ./evals/test.sh
 
       - name: Build reproducible source archive
         run: |

@@ -19,6 +19,7 @@ MARKDOWN_FILES = [
     ROOT / "preferences.md",
     ROOT / "harness.md",
     ROOT / "ignores" / "README.md",
+    ROOT / "evals" / "README.md",
     *GUIDELINES,
     *CHECKLISTS,
 ]
@@ -105,6 +106,9 @@ def validate_executables(errors: list[str]) -> None:
         "tests/install.sh",
         "scripts/generate-checksums.sh",
         "scripts/validate-guidelines.py",
+        "evals/run.sh",
+        "evals/check-go.sh",
+        "evals/test.sh",
     ):
         path = ROOT / relative
         if not os.access(path, os.X_OK):

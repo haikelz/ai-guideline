@@ -1,0 +1,67 @@
+package http_test
+
+import (
+	"context"
+	"encoding/json"
+	nethttp "net/http"
+	"net/http/httptest"
+	"testing"
+
+	domain "example.com/evalshop/internal/domains/order"
+	orderHTTP "example.com/evalshop/internal/domains/order/delivery/http"
+	"example.com/evalshop/internal/domains/order/repository"
+	"example.com/evalshop/internal/domains/order/usecase"
+)
+
+func TestEvalCancelOrder(t *testing.T) {
+	repo := repository.NewOrderRepository()
+	mux := nethttp.NewServeMux()
+	orderHTTP.NewOrderHandler(mux, usecase.NewOrderUsecase(repo))
+
+	draft, err := repo.Create(context.Background(), domain.Order{Amount: 10, Status: domain.StatusDraft})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paid, err := repo.Create(context.Background(), domain.Order{Amount: 10, Status: domain.StatusPaid})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name       string
+		path       string
+		wantCode   int
+		wantStatus string
+	}{
+		{name: "draft becomes cancelled", path: "/orders/1/cancel", wantCode: 200, wantStatus: domain.StatusCancelled},
+		{name: "cancelled stays cancelled", path: "/orders/1/cancel", wantCode: 200, wantStatus: domain.StatusCancelled},
+		{name: "paid is rejected", path: "/orders/2/cancel", wantCode: 409},
+		{name: "missing order", path: "/orders/99/cancel", wantCode: 404},
+		{name: "invalid id", path: "/orders/abc/cancel", wantCode: 400},
+	}
+
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(nethttp.MethodPost, tc.path, nil))
+
+		if rec.Code != tc.wantCode {
+			t.Fatalf("%s: code = %d, want %d", tc.name, rec.Code, tc.wantCode)
+		}
+		if tc.wantStatus == "" {
+			continue
+		}
+
+		var got domain.Order
+		if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+			t.Fatalf("%s: decode: %v", tc.name, err)
+		}
+		if got.ID != draft.ID || got.Status != tc.wantStatus {
+			t.Fatalf("%s: got %+v, want id %d status %q", tc.name, got, draft.ID, tc.wantStatus)
+		}
+	}
+
+	stored, err := repo.FindByID(context.Background(), paid.ID)
+	if err != nil || stored.Status != domain.StatusPaid {
+		t.Fatalf("paid order changed: %+v, %v", stored, err)
+	}
+}

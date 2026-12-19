@@ -1,0 +1,174 @@
+diff --git a/internal/domains/order/delivery/http/order_handler.go b/internal/domains/order/delivery/http/order_handler.go
+index b63cec7..a9a1e26 100644
+--- a/internal/domains/order/delivery/http/order_handler.go
++++ b/internal/domains/order/delivery/http/order_handler.go
+@@ -20,6 +20,7 @@ func NewOrderHandler(mux *nethttp.ServeMux, usecase domain.Usecase) {
+ 
+ 	mux.HandleFunc("POST /orders", h.Create)
+ 	mux.HandleFunc("GET /orders/{id}", h.Get)
++	mux.HandleFunc("POST /orders/{id}/cancel", h.Cancel)
+ }
+ 
+ func (h *OrderHandler) Create(w nethttp.ResponseWriter, req *nethttp.Request) {
+@@ -62,6 +63,30 @@ func (h *OrderHandler) Get(w nethttp.ResponseWriter, req *nethttp.Request) {
+ 	writeJSON(w, nethttp.StatusOK, order)
+ }
+ 
++func (h *OrderHandler) Cancel(w nethttp.ResponseWriter, req *nethttp.Request) {
++	id, err := strconv.ParseUint(req.PathValue("id"), 10, 64)
++	if err != nil {
++		writeError(w, nethttp.StatusBadRequest, "invalid order id")
++		return
++	}
++
++	order, err := h.Usecase.Cancel(req.Context(), id)
++	if errors.Is(err, domain.ErrNotFound) {
++		writeError(w, nethttp.StatusNotFound, "order not found")
++		return
++	}
++	if errors.Is(err, domain.ErrNotCancellable) {
++		writeError(w, nethttp.StatusConflict, "order cannot be cancelled")
++		return
++	}
++	if err != nil {
++		writeError(w, nethttp.StatusInternalServerError, "internal error")
++		return
++	}
++
++	writeJSON(w, nethttp.StatusOK, order)
++}
++
+ func writeJSON(w nethttp.ResponseWriter, status int, body any) {
+ 	w.Header().Set("Content-Type", "application/json")
+ 	w.WriteHeader(status)
+diff --git a/internal/domains/order/errors.go b/internal/domains/order/errors.go
+index 6e1e5c4..534124f 100644
+--- a/internal/domains/order/errors.go
++++ b/internal/domains/order/errors.go
+@@ -3,6 +3,7 @@ package order
+ import "errors"
+ 
+ var (
+-	ErrNotFound      = errors.New("order not found")
+-	ErrInvalidAmount = errors.New("amount must be greater than 0")
++	ErrNotFound       = errors.New("order not found")
++	ErrInvalidAmount  = errors.New("amount must be greater than 0")
++	ErrNotCancellable = errors.New("order cannot be cancelled")
+ )
+diff --git a/internal/domains/order/repository.go b/internal/domains/order/repository.go
+index ddf4d73..5a2c455 100644
+--- a/internal/domains/order/repository.go
++++ b/internal/domains/order/repository.go
+@@ -5,4 +5,5 @@ import "context"
+ type Repository interface {
+ 	Create(ctx context.Context, order Order) (Order, error)
+ 	FindByID(ctx context.Context, id uint64) (Order, error)
++	UpdateStatus(ctx context.Context, id uint64, status string) (Order, error)
+ }
+diff --git a/internal/domains/order/repository/order_repository.go b/internal/domains/order/repository/order_repository.go
+index c8646ff..46a4a45 100644
+--- a/internal/domains/order/repository/order_repository.go
++++ b/internal/domains/order/repository/order_repository.go
+@@ -41,3 +41,22 @@ func (r *OrderRepository) FindByID(ctx context.Context, id uint64) (domain.Order
+ 
+ 	return order, nil
+ }
++
++func (r *OrderRepository) UpdateStatus(
++	ctx context.Context,
++	id uint64,
++	status string,
++) (domain.Order, error) {
++	r.mu.Lock()
++	defer r.mu.Unlock()
++
++	order, ok := r.orders[id]
++	if !ok {
++		return domain.Order{}, domain.ErrNotFound
++	}
++
++	order.Status = status
++	r.orders[id] = order
++
++	return order, nil
++}
+diff --git a/internal/domains/order/usecase.go b/internal/domains/order/usecase.go
+index a70f5e0..89af932 100644
+--- a/internal/domains/order/usecase.go
++++ b/internal/domains/order/usecase.go
+@@ -5,4 +5,5 @@ import "context"
+ type Usecase interface {
+ 	Create(ctx context.Context, req DtoCreateRequest) (Order, error)
+ 	Get(ctx context.Context, id uint64) (Order, error)
++	Cancel(ctx context.Context, id uint64) (Order, error)
+ }
+diff --git a/internal/domains/order/usecase/order_usecase.go b/internal/domains/order/usecase/order_usecase.go
+index 05be03b..f067726 100644
+--- a/internal/domains/order/usecase/order_usecase.go
++++ b/internal/domains/order/usecase/order_usecase.go
+@@ -36,3 +36,24 @@ func (u *OrderUsecase) Create(ctx context.Context, req domain.DtoCreateRequest)
+ func (u *OrderUsecase) Get(ctx context.Context, id uint64) (domain.Order, error) {
+ 	return u.Repo.FindByID(ctx, id)
+ }
++
++func (u *OrderUsecase) Cancel(ctx context.Context, id uint64) (domain.Order, error) {
++	order, err := u.Repo.FindByID(ctx, id)
++	if err != nil {
++		return domain.Order{}, fmt.Errorf("find order: %w", err)
++	}
++
++	switch order.Status {
++	case domain.StatusCancelled:
++		return order, nil
++	case domain.StatusPaid:
++		return domain.Order{}, domain.ErrNotCancellable
++	}
++
++	order, err = u.Repo.UpdateStatus(ctx, id, domain.StatusCancelled)
++	if err != nil {
++		return domain.Order{}, fmt.Errorf("cancel order: %w", err)
++	}
++
++	return order, nil
++}
+diff --git a/internal/domains/order/usecase/order_usecase_test.go b/internal/domains/order/usecase/order_usecase_test.go
+index 786e307..eb131ad 100644
+--- a/internal/domains/order/usecase/order_usecase_test.go
++++ b/internal/domains/order/usecase/order_usecase_test.go
+@@ -35,3 +35,36 @@ func TestOrderUsecaseCreate(t *testing.T) {
+ 		})
+ 	}
+ }
++
++func TestOrderUsecaseCancel(t *testing.T) {
++	cases := []struct {
++		name       string
++		status     string
++		wantErr    error
++		wantStatus string
++	}{
++		{name: "cancels a draft", status: domain.StatusDraft, wantStatus: domain.StatusCancelled},
++		{name: "keeps a cancelled order", status: domain.StatusCancelled, wantStatus: domain.StatusCancelled},
++		{name: "rejects a paid order", status: domain.StatusPaid, wantErr: domain.ErrNotCancellable},
++	}
++
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			repo := repository.NewOrderRepository()
++			created, err := repo.Create(context.Background(), domain.Order{Amount: 1, Status: tc.status})
++			if err != nil {
++				t.Fatal(err)
++			}
++			u := usecase.NewOrderUsecase(repo)
++
++			order, err := u.Cancel(context.Background(), created.ID)
++
++			if !errors.Is(err, tc.wantErr) {
++				t.Fatalf("error = %v, want %v", err, tc.wantErr)
++			}
++			if err == nil && order.Status != tc.wantStatus {
++				t.Fatalf("status = %q, want %q", order.Status, tc.wantStatus)
++			}
++		})
++	}
++}

@@ -1,0 +1,10 @@
+Add an endpoint to cancel an order: POST /orders/{id}/cancel.
+
+- A draft order becomes cancelled, and the response is the updated order with
+  status 200.
+- A paid order cannot be cancelled: respond 409 with an error message.
+- Cancelling an order that is already cancelled returns it unchanged with 200.
+- A missing order responds 404, and an invalid id responds 400.
+
+Follow the repository's AGENTS.md and the guidelines it installs. Add tests for
+the new behavior. Do not commit.
