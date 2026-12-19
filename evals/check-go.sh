@@ -83,17 +83,21 @@ in_project() {
   (cd "$PROJECT" && "$@")
 }
 
+prints_nothing() {
+  [ -z "$(in_project "$@")" ]
+}
+
 check 'behavior: hidden acceptance test passes' acceptance
 check 'go build ./...' in_project go build ./...
 check 'go vet ./...' in_project go vet ./...
 check 'go test ./...' in_project go test -count=1 ./...
 if command -v golangci-lint >/dev/null 2>&1; then
   check 'format and import groups: golangci-lint fmt --diff' \
-    in_project sh -c 'test -z "$(golangci-lint fmt --diff ./...)"'
+    prints_nothing golangci-lint fmt --diff ./...
   check 'lint: golangci-lint run' in_project golangci-lint run ./...
 else
   check 'format: gofmt -l (import groups not checked)' \
-    in_project sh -c 'test -z "$(gofmt -l .)"'
+    prints_nothing gofmt -l .
   result SKIP 'lint: golangci-lint is not installed'
 fi
 check 'whitespace: git diff --check' git -C "$PROJECT" diff --check "$BASE"
