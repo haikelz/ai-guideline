@@ -5,6 +5,25 @@ All notable changes to this project are documented here. Releases follow
 
 ## [Unreleased]
 
+### Added
+
+- `guidelines/haikel-go.md` §3 sets up API documentation with swaggo for every
+  Go HTTP service: the CLI pinned as a Go tool, general annotations above
+  `main`, one generate command, a committed `docs/` checked in CI, and the
+  swaggo handler for each Echo and Fiber major version, off in production by
+  default. The Echo and Fiber guides and the Go checklist point to it.
+- `guidelines/nextjs.md` names the client stack: TanStack Query, Zustand,
+  React Hook Form with Zod, and TanStack Table. §12 adds Zustand rules (stores
+  that hold user data are created per provider, `useShallow` for object
+  selectors, hydration-safe `persist`), and §14 adds TanStack Table rules for
+  stable columns, row IDs, and URL-driven server pagination and sorting.
+
+### Changed
+
+- Zustand replaces Jotai as the shared client store in the Next.js guide, the
+  JavaScript and TypeScript profile, `preferences.md`, and the checklist.
+  Repositories that already use another store keep it.
+
 ## [2.0.0] - 2026-12-19
 
 The installer no longer writes every agent ignore file by default: pass
