@@ -23,6 +23,13 @@ All notable changes to this project are documented here. Releases follow
 - Zustand replaces Jotai as the shared client store in the Next.js guide, the
   JavaScript and TypeScript profile, `preferences.md`, and the checklist.
   Repositories that already use another store keep it.
+- `guidelines/nextjs.md` §17 sets up PWAs with Serwist in configurator mode
+  instead of `@ducanh2912/next-pwa`. `serwist build` runs after `next build`,
+  so builds keep Turbopack and no longer need `--webpack`. The templates keep
+  the same caching policy, and add `precachePrerendered: false` and turn off
+  `SerwistProvider`'s `cacheOnNavigation` and `reloadOnOnline` defaults.
+  Projects on `next-pwa` move only when the owner asks. `docker.md` §8 runs
+  `serwist build` in the build stage.
 
 ## [2.0.0] - 2026-12-19
 
