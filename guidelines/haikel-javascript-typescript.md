@@ -204,10 +204,12 @@ export const orderListSchema = z.array(orderSchema);
   `components/<area>/<feature>/`. Reusable primitives live in the shared UI area;
   do not duplicate an existing primitive for cosmetic reasons.
 - Add `"use client"` only when hooks, browser APIs, interactive event handlers,
-  Jotai, or React Query require it. Keep data-independent layout server-rendered.
+  Zustand, or React Query require it. Keep data-independent layout
+  server-rendered.
 - Prefer local `useState` for ephemeral local state, URL state for shareable
-  filters and pagination, Jotai for cross-component client UI state, and React
-  Query for remote/server state. Do not mirror fetched data into Jotai.
+  filters and pagination, Zustand for cross-component client UI state, and
+  React Query for remote/server state. Do not mirror fetched data into Zustand.
+  Store placement and the per-request store rule follow `nextjs.md` §12.
 - Use `nuqs` for typed, shareable query-string state when it is already part of
   the application. Keep defaults and parsing explicit, and reset pagination when
   a filter changes the result set.

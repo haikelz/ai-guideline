@@ -97,7 +97,7 @@ needed and the dependencies are available:
 - React Hook Form with Zod for nontrivial forms, with the form value type inferred
   from the schema.
 - URL state for shareable filters and pagination; local state for ephemeral UI;
-  a client store only for genuinely shared client-owned state.
+  a Zustand store only for genuinely shared client-owned state.
 
 Do not force these libraries into static content, a one-field interaction, or a
 server-rendered path where they add more machinery than value. Browser code

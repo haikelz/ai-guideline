@@ -39,6 +39,20 @@ Before editing, an agent **MUST** establish facts rather than rely on remembered
 - `revalidateTag(tag, profile)` requires a `cacheLife` profile such as `"max"`. Use `updateTag(tag)` in a Server Action that needs read-your-own-writes, and `refresh()` to refresh the client router cache from a Server Action.
 - With `cacheComponents` enabled, cache server work with `"use cache"` plus `cacheLife()` and `cacheTag()` from `next/cache`. Without it, `fetch` caching options still apply.
 
+### Client stack
+
+Use these libraries when the task needs the capability:
+
+| Need                                  | Library                                                    | Rules   |
+| ------------------------------------- | ---------------------------------------------------------- | ------- |
+| Server state owned by the client      | TanStack Query (`@tanstack/react-query` v5)                | §11     |
+| Client state shared across components | Zustand (`zustand` v5)                                     | §12     |
+| Nontrivial forms                      | React Hook Form (`react-hook-form`, `@hookform/resolvers`) | §13     |
+| Runtime validation and inferred types | Zod (`zod`)                                                | §9, §13 |
+| Data tables                           | TanStack Table (`@tanstack/react-table` v8)                | §14     |
+
+Add a missing library with the repository's package manager when the task first needs it. A repository that already uses another library for the same job, such as Jotai, Redux, SWR, or Formik, keeps it; do not mix two libraries for one job or migrate as part of a feature. Do not reach for these libraries in static content, a one-field interaction, or a server-rendered path where they add machinery without value.
+
 ## 2. Project and Monorepo Placement
 
 The ownership model is:
@@ -52,6 +66,7 @@ src/
   hooks/<resource>.ts            React Query hooks per resource
   lib/schemas/<resource>.ts      Zod schemas and inferred types
   services/<resource>.ts         typed transport functions
+  stores/<name>-store.ts(x)      Zustand stores for shared client state
   types/                         cross-cutting types only
   server/                        server-only use cases and auth, when needed
 ```
@@ -363,13 +378,14 @@ export async function getCatalog(): Promise<CatalogItem[]> {
 
 ## 11. React Query and Client Server-State
 
-Use React Query for client-owned asynchronous server state: polling, optimistic mutations, user-triggered refetching, and long-lived interactive screens. Do not duplicate data already owned effectively by a Server Component without a UX reason.
+Use TanStack Query (`@tanstack/react-query`, called React Query in this guide) for client-owned asynchronous server state: polling, optimistic mutations, user-triggered refetching, and long-lived interactive screens. Do not duplicate data already owned effectively by a Server Component without a UX reason.
 
 Hook modules, key functions, invalidation ownership, and toast placement follow `haikel-javascript-typescript.md` §5. Hook modules start with `"use client"`.
 
 ### MUST
 
 - Create one stable `QueryClient` per provider lifetime with `useState(() => new QueryClient(...))`.
+- Use the v5 API: one options object per hook, `gcTime` rather than `cacheTime`, and `isPending` for the state before any data exists.
 - Include every input that changes the result in the query key.
 - Set `staleTime`, garbage collection, retry, and refetch behavior deliberately.
 - Cancel conflicting requests and provide rollback context for optimistic updates.
@@ -393,14 +409,14 @@ Use one owner for each state:
 
 1. **Server state:** Server Components/cache or React Query.
 2. **URL state:** shareable filters, pagination, sort, search, and navigable selection.
-3. **Global client state:** small cross-route UI state or client-only workflow state.
+3. **Global client state:** a Zustand store for small cross-component UI state or client-only workflow state.
 4. **Local state:** ephemeral interaction inside the nearest component.
 5. **Derived state:** compute during render or in a selector.
 
 ### MUST
 
-- Keep server data out of Jotai/Redux-like stores unless offline/client workflow requirements genuinely require a synchronized copy.
-- Scope global atoms/stores to avoid user data surviving logout or tenant changes.
+- Keep server data out of client stores unless offline/client workflow requirements genuinely require a synchronized copy.
+- Reset stores that hold user data on logout and tenant changes.
 - Derive values instead of synchronizing duplicates with effects.
 
 ### SHOULD
@@ -411,10 +427,81 @@ Use one owner for each state:
 ### AVOID
 
 - A global store for every dialog, input, and fetched response.
+- One store per screen that mirrors every field; keep form values in React Hook Form and filters in the URL.
 - Storing React elements, router instances, request objects, or server credentials in global state.
 - Effects that continuously copy props, URL state, query data, and form data into each other.
 
+### Zustand stores
+
+Next.js renders Client Components on the server for every request, so a store created at module scope is shared by every request the server handles.
+
+- A store that holds user, tenant, or server-provided data MUST be created per provider: build it with `createStore` from `zustand/vanilla`, keep it in `useState(() => create<Name>Store(...))`, pass it through context, and read it with `useStore(store, selector)`. Use a module-level `create` store only for client-only UI state that server rendering never writes, such as a sidebar toggle.
+- Read the smallest value with a selector. Wrap a selector that returns a new object or array in `useShallow` from `zustand/react/shallow`; Zustand v5 otherwise re-renders in a loop.
+- Keep actions in the store and update state immutably through `set`.
+- Persist only non-sensitive preferences with `persist`. Give the storage key a name and `version`, and set `skipHydration: true` with `rehydrate()` in an effect so the first client render matches the server.
+
+```tsx
+"use client";
+
+import { createContext, useContext, useState } from "react";
+import type { ReactNode } from "react";
+import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
+import { createStore } from "zustand/vanilla";
+
+type CartState = {
+  addItem: (itemId: string) => void;
+  clear: () => void;
+  itemIds: string[];
+};
+
+type CartStore = ReturnType<typeof createCartStore>;
+
+type CartStoreProviderProps = {
+  readonly children: ReactNode;
+  readonly initialItemIds: string[];
+};
+
+const CartStoreContext = createContext<CartStore | null>(null);
+
+function createCartStore(initialItemIds: string[]) {
+  return createStore<CartState>()((set) => ({
+    addItem: (itemId) =>
+      set((state) => ({ itemIds: [...state.itemIds, itemId] })),
+    clear: () => set({ itemIds: [] }),
+    itemIds: initialItemIds,
+  }));
+}
+
+export function CartStoreProvider({
+  children,
+  initialItemIds,
+}: CartStoreProviderProps) {
+  const [store] = useState(() => createCartStore(initialItemIds));
+
+  return <CartStoreContext value={store}>{children}</CartStoreContext>;
+}
+
+export function useCartStore<T>(selector: (state: CartState) => T) {
+  const store = useContext(CartStoreContext);
+  if (!store) throw new Error("useCartStore needs a CartStoreProvider");
+
+  return useStore(store, selector);
+}
+
+export function useCartSummary() {
+  return useCartStore(
+    useShallow((state) => ({
+      clear: state.clear,
+      count: state.itemIds.length,
+    })),
+  );
+}
+```
+
 ## 13. Forms with React Hook Form and Zod
+
+Build every nontrivial form with `react-hook-form`, a Zod schema, and `zodResolver` from `@hookform/resolvers/zod`. Use the same schema to validate the Server Action or Route Handler that receives the submission.
 
 ### MUST
 
@@ -481,6 +568,35 @@ Preserve this dependency direction and keep business workflows out of primitive 
 - Label row action menus with row context and make selection state accessible.
 - Use stable row identifiers; never use array indexes for mutable data.
 - Avoid loading the full dataset for client pagination, ambiguous icon-only actions, and hiding essential columns without another way to access them.
+
+Build data tables with TanStack Table (`@tanstack/react-table`), which is headless; it computes rows and state, and the markup above stays yours.
+
+- Type columns as `ColumnDef<Row>[]` and declare them at module scope, or in `useMemo` when they depend on props. A new `columns` or `data` reference on every render makes the table recompute and can loop.
+- Set `getRowId` to the row's stable identifier.
+- For server-driven data, set `manualPagination`, `manualSorting`, and `manualFiltering`, pass `rowCount` from the response, and control `pagination`, `sorting`, and `columnFilters` from URL state. Write changes back to the URL in `onPaginationChange`, `onSortingChange`, and `onColumnFiltersChange`, resolving the updater with `functionalUpdate(updater, current)`. The URL change refetches through React Query.
+- Render headers and cells with `flexRender`, and put the `<table>` markup, captions, and empty, loading, and error states around it.
+- Keep the table component in the feature folder with its columns, such as `order-table.tsx`. With React Compiler enabled, `react-hooks/incompatible-library` flags `useReactTable` and the compiler skips that component; keep the table in its own component and do not silence the warning.
+
+```tsx
+const columns: ColumnDef<Order>[] = [
+  { accessorKey: "id", header: "Order" },
+  { accessorKey: "total", header: "Total" },
+];
+
+const table = useReactTable({
+  columns,
+  data: orders,
+  getCoreRowModel: getCoreRowModel(),
+  getRowId: (order) => order.id,
+  manualFiltering: true,
+  manualPagination: true,
+  manualSorting: true,
+  onSortingChange: (updater) =>
+    setSorting(functionalUpdate(updater, sorting)),
+  rowCount,
+  state: { pagination, sorting },
+});
+```
 
 ## 15. Styling and Accessibility
 

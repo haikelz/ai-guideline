@@ -19,8 +19,9 @@ section when the line is not enough.
 - **Sorted keys.** Alphabetize JSX props and object keys whose order carries no
   meaning; spread props go last (§2).
 - **State ownership.** TanStack Query for server state, React Hook Form with
-  Zod for nontrivial forms, URL state for shareable filters, and no server
-  state copied into a client store (`.agents/preferences.md` §4).
+  Zod for nontrivial forms, TanStack Table for data tables, URL state for
+  shareable filters, Zustand for shared client state, and no server state
+  copied into a store (`.agents/preferences.md` §4).
 - **Typed boundaries.** Parse external data with a schema at the boundary and
   infer types from it instead of casting (§3).
 - **Verify.** Run the repository's format check, lint, type check, tests, and
