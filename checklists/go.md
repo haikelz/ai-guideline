@@ -28,6 +28,10 @@ is not enough.
 - **Data safety.** Query through `r.Conn.WithContext(ctx)`, keep money in
   integer units, and never interpolate request values into SQL identifiers
   (§4–5).
+- **API docs.** Document every HTTP service with swaggo: a godoc block on each
+  handler, general annotations above `main`, and a committed `docs/` from
+  `go tool swag init -g cmd/app/main.go -o docs --parseDependency`. Never
+  hand-edit `docs/` or pass `--useStructName` (§3).
 - **Verify.** Run `golangci-lint fmt --diff ./...`, `golangci-lint run ./...`,
   `go vet ./...`, `go test ./...`, `go build` of the entrypoint, and
   `git diff --check` (§8).

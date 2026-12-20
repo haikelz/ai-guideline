@@ -250,9 +250,8 @@ Use the repository logger in place of the logger shown.
 ## 12. OpenAPI
 
 - Every handler carries a `// <Method> godoc` block (`haikel-go.md` §3).
-- Regenerate with the repository's generator and entrypoint whenever routes,
-  DTOs, statuses, security, or envelopes change. Never hand-edit generated
-  output, and diff it before finishing.
+- Set up and regenerate the documentation with swaggo as `haikel-go.md` §3
+  describes, and diff the generated output before finishing.
 - Document only outcomes the handler can return, including authorization
   failures.
 - Keep documentation UI disabled or access-controlled in production unless
