@@ -35,7 +35,7 @@ Before editing, an agent **MUST** establish facts rather than rely on remembered
 
 - The request interception file is `proxy.ts` exporting `proxy()`. `middleware.ts` applies only to Next.js 15 and earlier.
 - `params`, `searchParams`, `cookies()`, and `headers()` are asynchronous. Prefer the generated `PageProps<"/route">`, `LayoutProps<"/route">`, and `RouteContext<"/api/route">` helpers over hand-written prop types, and do not shadow them with local types of the same name.
-- Turbopack is the default bundler. Build with `next build --webpack` when a webpack-only plugin, such as a PWA plugin, is installed.
+- Turbopack is the default bundler. Build with `next build --webpack` only when a webpack-only plugin is installed; the Serwist PWA setup in §17 does not need it.
 - `revalidateTag(tag, profile)` requires a `cacheLife` profile such as `"max"`. Use `updateTag(tag)` in a Server Action that needs read-your-own-writes, and `refresh()` to refresh the client router cache from a Server Action.
 - With `cacheComponents` enabled, cache server work with `"use cache"` plus `cacheLife()` and `cacheTag()` from `next/cache`. Without it, `fetch` caching options still apply.
 
@@ -636,9 +636,11 @@ Apply this section only when the capability exists or the task introduces it. Pr
 
 ### PWA and service workers
 
-Add PWA support **only when the owner's request mentions it** (PWA, installable app, offline support, or `next-pwa`). Discovering that an app could be a PWA is not a request. A handover project that already ships a service worker keeps its current tool and config; change only what the task names.
+Add PWA support **only when the owner's request mentions it** (PWA, installable app, offline support, Serwist, or `next-pwa`). Discovering that an app could be a PWA is not a request. A handover project that already ships a service worker keeps its current tool and config; change only what the task names.
 
-When the owner asks, use `@ducanh2912/next-pwa`. Derive every project-specific value from the codebase, list the discovered values in the reply before the config so the owner can correct them, then fill the template below. Never paste the template with its example values.
+When the owner asks, use Serwist in configurator mode (`@serwist/next` with `@serwist/cli`, v9.4 or newer). `serwist build` runs after `next build`, so the app keeps Turbopack. Derive every project-specific value from the codebase, list the discovered values in the reply before the code so the owner can correct them, then fill the templates below. Never paste a template with its example values.
+
+A project that uses `next-pwa` or `@ducanh2912/next-pwa` moves to Serwist only when the owner asks. Then remove the old plugin, its wrapper in `next.config.*`, and its generated files and `.gitignore` entries in the same change.
 
 #### Discover the values
 
@@ -647,70 +649,131 @@ When the owner asks, use `@ducanh2912/next-pwa`. Derive every project-specific v
 | `privatePrefixes` | `proxy.ts` (or `middleware.ts`) matchers and auth redirects, route groups whose layout checks the session (`(dashboard)`, `(app)`, `(admin)`), and pages that read the session. Prepend `basePath` and locale segments when the app has them. | Ask the owner. An app with login never ships an empty list. |
 | `apiPrefixes` | `app/api/**` route handlers, plus `rewrites()` that proxy a backend through the app. | `["/api/"]` |
 | `staticPrefixes` | `/_next/static/` plus `public/` folders holding versioned or rarely changing files the UI loads (`/icons/`, `/fonts/`). Leave out user uploads and files replaced in place under the same name. | `["/_next/static/"]` |
-| `cacheName` | `name` in the app's `package.json`, as `<name>-static-v1`. | `app-static-v1` |
-| Offline route | An existing offline page. With `[locale]` routing, the route lives under the default locale. | Create `app/~offline/page.tsx`. |
+| `staticCacheName` | `name` in the app's `package.json`, as `<name>-static-v1`. | `app-static-v1` |
+| Offline route | An existing offline page. With `[locale]` routing, the route lives under the default locale. | Create `src/app/~offline/page.tsx`. |
+| `globIgnores` | Large or frequently replaced files in `public/`, such as videos, downloads, and uploads. Serwist precaches all of `public/` by default. | Omit the key. |
 | `output` | `standalone` when the app ships in a container (`Dockerfile`, `docker.md` §8). Keep the current value otherwise, and omit it on Vercel. | Keep the current value. |
 | `outputFileTracingRoot` | In a monorepo, the workspace root (`pnpm-workspace.yaml`, `turbo.json`, `nx.json`), for example `path.join(import.meta.dirname, "../..")`. | `process.cwd()` for a single app. |
-| Security headers | Existing `headers()`, `proxy.ts`, and any CSP. Keep stricter existing values. Drop `X-Frame-Options: DENY` if the app is embedded in an iframe and use CSP `frame-ancestors` instead. In `Permissions-Policy`, set a feature to `(self)` when the code uses it (`getUserMedia` for camera or microphone, `navigator.geolocation`), and `()` otherwise. | The template's headers. |
+| Security headers | Existing `headers()`, `proxy.ts`, and any CSP. Keep stricter existing values. Drop `X-Frame-Options: DENY` if the app is embedded in an iframe and use CSP `frame-ancestors` instead. In `Permissions-Policy`, set a feature to `(self)` when the code uses it (`getUserMedia` for camera or microphone, `navigator.geolocation`), and `()` otherwise. A CSP needs `worker-src 'self'`. | The template's headers. |
 | `optimizePackageImports` | Import statements: installed packages imported by named exports from a large barrel. Skip the packages Next.js already optimizes (`lucide-react`, `date-fns`, `lodash-es`, `recharts`, `@tabler/icons-react`, `react-icons/*`, and the rest of the installed version's default list). | Omit the key. |
-| Build command | `package.json` scripts, the `Dockerfile` build step, and CI. Every place that runs `next build` needs `--webpack`. | Add a `build` script. |
+| Build command | `package.json` scripts, the `Dockerfile` build step, and CI. Every place that runs `next build` must run `serwist build` right after it. | Add a `build` script. |
 | Manifest | An existing `app/manifest.*` or `public/manifest.json`. Take `name` from metadata in the root layout, colors from the design tokens or the `viewport` export's `themeColor`, and icons from existing files. | Ask the owner for the name and icons. |
 
-#### Template
+#### Templates
+
+Paths assume the `src/` layout from §2; drop `src/` when `app/` is at the root. Install with `@serwist/next`, `@serwist/cli`, `serwist`, and `esbuild` as dev dependencies.
+
+The prefix lists live in one module. The service worker and the response headers both import it, so a new prefix is added once.
 
 ```ts
-// next.config.ts
-import withPWAInit from "@ducanh2912/next-pwa";
-import type { NextConfig } from "next";
+// src/lib/pwa-routes.ts
+export const privatePrefixes = ["/dashboard"];
+export const apiPrefixes = ["/api/"];
+export const staticPrefixes = ["/_next/static/", "/icons/"];
+export const staticCacheName = "app-static-v1";
+```
 
-// Discovered values. Each list is the single source for both the service
-// worker and the response headers, so a new prefix is added once.
-const privatePrefixes = ["/dashboard"];
-const apiPrefixes = ["/api/"];
-const staticPrefixes = ["/_next/static/", "/icons/"];
+The service worker replaces Serwist's `defaultCache` with the fixed policy below.
 
-const withPWA = withPWAInit({
-  dest: "public",
-  disable: process.env.NODE_ENV === "development",
-  cacheStartUrl: false,
-  dynamicStartUrl: false,
-  cacheOnFrontEndNav: false,
-  aggressiveFrontEndNavCaching: false,
-  extendDefaultRuntimeCaching: false,
-  reloadOnOnline: false,
-  fallbacks: { document: "/~offline" },
-  workboxOptions: {
-    runtimeCaching: [
+```ts
+// src/app/sw.ts
+/// <reference lib="esnext" />
+/// <reference lib="webworker" />
+import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
+import { CacheFirst, ExpirationPlugin, NetworkOnly, Serwist } from "serwist";
+
+import {
+  apiPrefixes,
+  privatePrefixes,
+  staticCacheName,
+  staticPrefixes,
+} from "../lib/pwa-routes";
+
+declare global {
+  interface WorkerGlobalScope extends SerwistGlobalConfig {
+    __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
+  }
+}
+
+declare const self: ServiceWorkerGlobalScope;
+
+function startsWithAny(pathname: string, prefixes: string[]) {
+  return prefixes.some((prefix) => pathname.startsWith(prefix));
+}
+
+const serwist = new Serwist({
+  clientsClaim: true,
+  fallbacks: {
+    entries: [
       {
-        // Private, API, and RSC traffic never touches the cache.
-        urlPattern: ({ url, request }) =>
-          [...apiPrefixes, ...privatePrefixes].some((prefix) =>
-            url.pathname.startsWith(prefix),
-          ) ||
-          request.headers.get("rsc") === "1" ||
-          url.searchParams.has("_rsc"),
-        handler: "NetworkOnly",
-        options: {},
-      },
-      {
-        // Content-hashed build output and stable public assets.
-        urlPattern: ({ url }) =>
-          staticPrefixes.some((prefix) => url.pathname.startsWith(prefix)),
-        handler: "CacheFirst",
-        options: {
-          cacheName: "app-static-v1",
-          expiration: { maxEntries: 100, maxAgeSeconds: 2592000 },
-        },
-      },
-      {
-        // Pages stay fresh; the offline fallback covers network failure.
-        urlPattern: ({ request }) => request.mode === "navigate",
-        handler: "NetworkOnly",
-        options: {},
+        matcher: ({ request }) => request.destination === "document",
+        url: "/~offline",
       },
     ],
   },
+  navigationPreload: true,
+  precacheEntries: self.__SW_MANIFEST,
+  runtimeCaching: [
+    {
+      // Private, API, and RSC traffic never touches the cache.
+      handler: new NetworkOnly(),
+      matcher: ({ request, url }) =>
+        startsWithAny(url.pathname, [...apiPrefixes, ...privatePrefixes]) ||
+        request.headers.get("rsc") === "1" ||
+        url.searchParams.has("_rsc"),
+    },
+    {
+      // Content-hashed build output and stable public assets.
+      handler: new CacheFirst({
+        cacheName: staticCacheName,
+        plugins: [
+          new ExpirationPlugin({
+            maxAgeSeconds: 2592000,
+            maxEntries: 100,
+          }),
+        ],
+      }),
+      matcher: ({ url }) =>
+        url.origin === self.location.origin &&
+        startsWithAny(url.pathname, staticPrefixes),
+    },
+    {
+      // Pages stay fresh; the offline fallback covers network failure.
+      handler: new NetworkOnly(),
+      matcher: ({ request }) => request.mode === "navigate",
+    },
+  ],
+  skipWaiting: true,
 });
+
+serwist.addEventListeners();
+```
+
+```js
+// serwist.config.mjs
+// @ts-check
+import { spawnSync } from "node:child_process";
+import { serwist } from "@serwist/next/config";
+
+// A build without Git, such as a Docker build, gets a random revision.
+const revision =
+  spawnSync("git", ["rev-parse", "HEAD"], {
+    encoding: "utf-8",
+  }).stdout?.trim() || crypto.randomUUID();
+
+export default serwist({
+  additionalPrecacheEntries: [{ revision, url: "/~offline" }],
+  precachePrerendered: false,
+  swDest: "public/sw.js",
+  swSrc: "src/app/sw.ts",
+});
+```
+
+```ts
+// next.config.ts
+import type { NextConfig } from "next";
+
+import { privatePrefixes } from "./src/lib/pwa-routes";
 
 const config: NextConfig = {
   output: "standalone",
@@ -742,33 +805,55 @@ const config: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ["radix-ui"],
-    webpackBuildWorker: true,
-    webpackMemoryOptimizations: true,
   },
 };
 
-export default withPWA(config);
+export default config;
+```
+
+Register the worker in the root layout, around the existing children:
+
+```tsx
+// src/app/layout.tsx
+import { SerwistProvider } from "@serwist/next/react";
+
+<SerwistProvider
+  cacheOnNavigation={false}
+  disable={process.env.NODE_ENV === "development"}
+  reloadOnOnline={false}
+  swUrl="/sw.js"
+>
+  {children}
+</SerwistProvider>;
+```
+
+```json
+{
+  "scripts": {
+    "build": "next build && serwist build serwist.config.mjs"
+  }
+}
 ```
 
 #### Fixed policy
 
 These parts hold for every project; do not adapt them away:
 
-- Documents, RSC payloads, API routes, and private routes are `NetworkOnly`. Only `staticPrefixes` use `CacheFirst`.
-- The `cacheStartUrl`, `dynamicStartUrl`, front-end navigation caching, `extendDefaultRuntimeCaching`, and `reloadOnOnline` options stay `false`, and the plugin stays disabled in development.
-- `sw.js` is served with `no-cache` so clients pick up a new worker. With `basePath`, prefix that header source and every pattern.
-- Bump the version in `cacheName` whenever the caching rules change, so old entries are dropped.
-- `webpackBuildWorker` stays: the plugin adds a custom webpack config, which turns the worker off unless it is set. Do not add `preloadEntriesOnStart` or the `turbopackFileSystemCache*` flags; Next.js 16 enables them by default.
-- Merge into the existing `next.config.*`: keep its headers, redirects, images, and other keys, and wrap the final export with `withPWA`.
+- Documents, RSC payloads, API routes, and private routes are `NetworkOnly`. Only `staticPrefixes` use `CacheFirst`. Never use `defaultCache` from `@serwist/next/worker`; it caches pages and API responses.
+- `precachePrerendered` stays `false`, so the offline page is the only precached document. Serwist's default precaches every prerendered page.
+- `cacheOnNavigation` and `reloadOnOnline` stay `false` on `SerwistProvider`; both default to `true`. The provider stays disabled in development.
+- `sw.js` is served with `no-cache` so clients pick up a new worker. With `basePath`, prefix `swUrl`, that header source, and every pattern.
+- Bump the version in `staticCacheName` whenever the caching rules change, so old entries are dropped.
+- Merge into the existing `next.config.*`: keep its headers, redirects, images, and other keys. Configurator mode does not wrap the config. Do not add `preloadEntriesOnStart` or the `turbopackFileSystemCache*` flags; Next.js 16 enables them by default.
 
 The rest of a PWA change:
 
-- **Build script.** The plugin is webpack-only. Every `next build` found in discovery becomes `next build --webpack`. Keep `next dev` on Turbopack while `disable` turns the plugin off in development; add `--webpack` to dev only if the installed version refuses the webpack config.
-- **Offline page.** Create `app/~offline/page.tsx` as a static page with no data fetching, explaining that the app is offline and offering a retry.
+- **Build script.** Every `next build` found in discovery, including the `Dockerfile` build stage and CI, is followed by `serwist build serwist.config.mjs`. The worker is written to `public/`, so the Docker runtime stage copies it with `public` (`docker.md` §8). Keep `next dev` as it is; the provider is off in development.
+- **Offline page.** Create `src/app/~offline/page.tsx` as a static page with no data fetching, explaining that the app is offline and offering a retry.
 - **Manifest and icons.** Add `app/manifest.ts` returning `MetadataRoute.Manifest` with `name`, `short_name`, `start_url`, `display: "standalone"`, `theme_color`, `background_color`, and icons at 192px, 512px, and a 512px `maskable` variant, using the values found in discovery.
-- **Generated files.** Add `public/sw.js`, `public/sw.js.map`, `public/workbox-*.js`, `public/workbox-*.js.map`, and `public/swe-worker-*.js` to `.gitignore`.
+- **Generated files.** Add `public/sw*` to `.gitignore` and to the ESLint and formatter ignores; ESLint's flat config does not read `.gitignore`.
 - **Never cache** authenticated HTML, session or auth endpoints, mutation responses, or personal data. When a new private route prefix appears later, add it to `privatePrefixes` in the same change.
-- **Verify** on a production build: the service worker registers, the manifest is valid and the app is installable, `/_next/static/` responses come from the cache, a private route and an RSC request never do, and the offline page appears for a navigation with the network disabled.
+- **Verify** on a production build: `serwist build` reports a precache of build chunks, `public/` files, and `/~offline` only; the service worker registers and controls the page; the manifest is valid and the app is installable; `/_next/static/` responses load offline; a private route, an API call, and an RSC request appear in no cache; and the offline page appears for a navigation with the network disabled.
 
 ### Observability
 
