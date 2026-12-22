@@ -43,6 +43,10 @@ transactions, migrations, and deployment.
   i18n boundaries, web quality, testing, and static deployment.
 - [`guidelines/nextjs.md`](guidelines/nextjs.md) — Next.js App Router, React,
   client/server boundaries, state, forms, UI, accessibility, and deployment.
+- [`guidelines/sveltekit.md`](guidelines/sveltekit.md) — SvelteKit on Svelte 5
+  runes: version facts for SvelteKit 2 and 3, components, loading, form
+  actions, the API proxy, runtime environment, CSP, adapter-node, and porting
+  from Next.js.
 - [`guidelines/nestjs.md`](guidelines/nestjs.md) — NestJS modules, dependency
   injection, HTTP contracts, authentication, persistence integration, and
   operations.
@@ -325,9 +329,9 @@ include nextjs
 exclude docker
 ```
 
-Supported names are `javascript-typescript`, `astro`, `nextjs`, `nestjs`, `go`,
-`echo`, `fiber`, `gorm-postgresql`, `docker`, `typesafe-ai`, and
-`design-system`, and `tutor`. Unknown names, malformed lines,
+Supported names are `javascript-typescript`, `astro`, `nextjs`, `sveltekit`,
+`nestjs`, `go`, `echo`, `fiber`, `gorm-postgresql`, `docker`, `typesafe-ai`,
+and `design-system`, and `tutor`. Unknown names, malformed lines,
 duplicate include/exclude conflicts, and framework selections without their
 language dependency are rejected before files are written. An explicit Docker
 exclusion is allowed when a project does not use containers.
@@ -387,6 +391,7 @@ terminal or plugin tools.
 | `package.json`, `tsconfig.json`, or `jsconfig.json` | JavaScript and TypeScript |
 | Astro dependency or `astro.config.*` | JavaScript and TypeScript, Astro, Docker |
 | Next.js dependency or `next.config.*` | JavaScript and TypeScript, Next.js, Docker |
+| `@sveltejs/kit` dependency or `svelte.config.*` | JavaScript and TypeScript, SvelteKit, Docker |
 | NestJS dependency or `nest-cli.json` | JavaScript and TypeScript, NestJS, Docker |
 | `go.mod` | Go, Docker |
 | Echo module in `go.mod` | Echo, in addition to Go |

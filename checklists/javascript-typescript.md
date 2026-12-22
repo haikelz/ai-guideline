@@ -15,7 +15,8 @@ section when the line is not enough.
   services, and handlers as named `function` declarations (§2).
 - **Component order.** Props and context, refs and local state, form, queries
   and mutations, effects, render guards, handlers, derived values, then
-  `return`. No blank lines inside JSX (§2).
+  `return`. No blank lines inside JSX (§2). Svelte components follow the
+  SvelteKit guide's order (`sveltekit.md` §3).
 - **Sorted keys.** Alphabetize JSX props and object keys whose order carries no
   meaning; spread props go last (§2).
 - **State ownership.** TanStack Query for server state, React Hook Form with

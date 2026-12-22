@@ -370,7 +370,7 @@ remove_workspace_stack() {
 
 valid_stack() {
   case "$1" in
-    javascript-typescript | astro | nextjs | nestjs | go | echo | fiber | gorm-postgresql | docker | typesafe-ai | design-system | tutor) return 0 ;;
+    javascript-typescript | astro | nextjs | sveltekit | nestjs | go | echo | fiber | gorm-postgresql | docker | typesafe-ai | design-system | tutor) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -409,6 +409,10 @@ while IFS= read -r -d '' project_file; do
         add_workspace_stack "$workspace" 'nextjs' "$source"
         add_workspace_stack "$workspace" 'docker' "$source (runtime companion)"
       fi
+      if grep -Eq '"@sveltejs/kit"[[:space:]]*:' "$project_file"; then
+        add_workspace_stack "$workspace" 'sveltekit' "$source"
+        add_workspace_stack "$workspace" 'docker' "$source (runtime companion)"
+      fi
       if grep -Eq '"@nestjs/core"[[:space:]]*:' "$project_file"; then
         add_workspace_stack "$workspace" 'nestjs' "$source"
         add_workspace_stack "$workspace" 'docker' "$source (runtime companion)"
@@ -432,6 +436,7 @@ while IFS= read -r -d '' project_file; do
     tsconfig.json | jsconfig.json) add_javascript_config "$project_file" ;;
     astro.config.*) add_javascript_config "$project_file" 'astro' ;;
     next.config.*) add_javascript_config "$project_file" 'nextjs' ;;
+    svelte.config.*) add_javascript_config "$project_file" 'sveltekit' ;;
     nest-cli.json) add_javascript_config "$project_file" 'nestjs' ;;
     go.mod)
       add_workspace_stack "$workspace" 'go' "$source"
@@ -468,6 +473,7 @@ done < <(find_project_files -type f \( \
   -name jsconfig.json -o \
   -name 'astro.config.*' -o \
   -name 'next.config.*' -o \
+  -name 'svelte.config.*' -o \
   -name nest-cli.json -o \
   -name go.mod -o \
   -name pyproject.toml -o \
@@ -519,7 +525,7 @@ for stack in "${include_args[@]:-}"; do
     exit 2
   fi
   case "$stack" in
-    astro | nextjs | nestjs)
+    astro | nextjs | sveltekit | nestjs)
       add_workspace_stack '.' 'javascript-typescript' "explicit include: $stack"
       add_workspace_stack '.' "$stack" "explicit include: $stack"
       add_workspace_stack '.' 'docker' "explicit include: $stack (runtime companion)"
@@ -540,7 +546,7 @@ for stack in "${exclude_args[@]:-}"; do
   [[ -z "$stack" ]] || remove_workspace_stack "$stack"
 done
 
-stack_order=(javascript-typescript astro nextjs nestjs design-system go echo fiber gorm-postgresql docker typesafe-ai tutor)
+stack_order=(javascript-typescript astro nextjs sveltekit nestjs design-system go echo fiber gorm-postgresql docker typesafe-ai tutor)
 for index in "${!workspace_stacks[@]}"; do
   stacks=${workspace_stacks[$index]}
   ordered_stacks=''
@@ -557,7 +563,7 @@ for stacks in "${workspace_stacks[@]:-}"; do
     contains_word "$all_stacks" "$stack" || all_stacks="${all_stacks:+$all_stacks }$stack"
   done
 done
-for framework in astro nextjs nestjs; do
+for framework in astro nextjs sveltekit nestjs; do
   if contains_word "$all_stacks" "$framework" && ! contains_word "$all_stacks" 'javascript-typescript'; then
     printf 'install.sh: %s requires javascript-typescript; exclude both or neither\n' "$framework" >&2
     exit 2
@@ -593,6 +599,10 @@ fi
 if contains_word "$all_stacks" 'nextjs'; then
   add_detected 'nextjs'
   add_selected 'guidelines/nextjs.md'
+fi
+if contains_word "$all_stacks" 'sveltekit'; then
+  add_detected 'sveltekit'
+  add_selected 'guidelines/sveltekit.md'
 fi
 if contains_word "$all_stacks" 'nestjs'; then
   add_detected 'nestjs'
@@ -799,6 +809,7 @@ destination_for() {
       guidelines/javascript-typescript.md | \
       guidelines/nestjs.md | \
       guidelines/nextjs.md | \
+      guidelines/sveltekit.md | \
       guidelines/typesafe-ai.md | \
       guidelines/design-system.md | \
       guidelines/tutor.md)
@@ -1081,6 +1092,12 @@ render_context_profiles() {
       "$(markdown_path "$prefix" 'guidelines/javascript-typescript.md')" \
       "$(markdown_path "$prefix" 'guidelines/haikel-javascript-typescript.md')" \
       "$(markdown_path "$prefix" 'guidelines/nextjs.md')"
+  fi
+  if contains_word "$stacks" 'sveltekit'; then
+    printf -- '- **SvelteKit UI or application work:** %s, %s, and %s.\n' \
+      "$(markdown_path "$prefix" 'guidelines/javascript-typescript.md')" \
+      "$(markdown_path "$prefix" 'guidelines/haikel-javascript-typescript.md')" \
+      "$(markdown_path "$prefix" 'guidelines/sveltekit.md')"
   fi
   if contains_word "$stacks" 'nestjs'; then
     printf -- '- **NestJS API or service work:** %s, %s, and %s.\n' \

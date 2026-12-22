@@ -276,6 +276,22 @@ assert_file "$astro/.agents/guidelines/haikel-javascript-typescript.md"
 assert_file "$astro/.agents/guidelines/astro.md"
 assert_file "$astro/.agents/guidelines/docker.md"
 assert_no_file "$astro/.agents/guidelines/nextjs.md"
+assert_no_file "$astro/.agents/guidelines/sveltekit.md"
+
+sveltekit="$work/sveltekit-app"
+mkdir -p "$sveltekit"
+printf '{"devDependencies":{"@sveltejs/kit":"3.6.0","svelte":"5.63.0"}}\n' >"$sveltekit/package.json"
+"$INSTALLER" "$sveltekit" >/dev/null
+assert_file "$sveltekit/.agents/guidelines/sveltekit.md"
+assert_file "$sveltekit/.agents/guidelines/docker.md"
+assert_no_file "$sveltekit/.agents/guidelines/nextjs.md"
+assert_contains "$sveltekit/AGENTS.md" "- **SvelteKit UI or application work:** \`.agents/guidelines/javascript-typescript.md\`, \`.agents/guidelines/haikel-javascript-typescript.md\`, and \`.agents/guidelines/sveltekit.md\`."
+
+sveltekit_config="$work/sveltekit-config"
+mkdir -p "$sveltekit_config"
+printf 'export default {};\n' >"$sveltekit_config/svelte.config.js"
+"$INSTALLER" "$sveltekit_config" >/dev/null
+assert_file "$sveltekit_config/.agents/guidelines/sveltekit.md"
 
 monorepo="$work/mixed monorepo"
 mkdir -p \
