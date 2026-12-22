@@ -7,6 +7,13 @@ All notable changes to this project are documented here. Releases follow
 
 ### Added
 
+- `guidelines/sveltekit.md` covers SvelteKit on Svelte 5 runes: the API
+  differences between SvelteKit 2 and 3, component and markup rules, server
+  `load` and form actions, the same-origin API proxy, runtime environment
+  variables, CSP with nonces, the service worker, ESLint and `svelte-check`,
+  adapter-node behind a proxy, and a porting table from Next.js. The installer
+  selects it as the `sveltekit` stack from an `@sveltejs/kit` dependency or a
+  `svelte.config.*` file, together with JavaScript and TypeScript and Docker.
 - `guidelines/haikel-go.md` §3 sets up API documentation with swaggo for every
   Go HTTP service: the CLI pinned as a Go tool, general annotations above
   `main`, one generate command, a committed `docs/` checked in CI, and the
@@ -20,6 +27,11 @@ All notable changes to this project are documented here. Releases follow
 
 ### Changed
 
+- swaggo annotations use one space after each tag and between fields, never
+  aligned columns. The generate command in `guidelines/haikel-go.md` §3 drops
+  `swag fmt`, which pads them, and the Go checklist says so.
+- The JavaScript and TypeScript checklist points Svelte components to the
+  SvelteKit guide's component order.
 - Zustand replaces Jotai as the shared client store in the Next.js guide, the
   JavaScript and TypeScript profile, `preferences.md`, and the checklist.
   Repositories that already use another store keep it.
