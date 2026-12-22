@@ -31,7 +31,9 @@ is not enough.
 - **API docs.** Document every HTTP service with swaggo: a godoc block on each
   handler, general annotations above `main`, and a committed `docs/` from
   `go tool swag init -g cmd/app/main.go -o docs --parseDependency`. Never
-  hand-edit `docs/` or pass `--useStructName` (§3).
+  hand-edit `docs/` or pass `--useStructName`. Write `// @Summary List orders`
+  with one space after each tag; never align annotations or run `swag fmt`
+  (§3).
 - **Verify.** Run `golangci-lint fmt --diff ./...`, `golangci-lint run ./...`,
   `go vet ./...`, `go test ./...`, `go build` of the entrypoint, and
   `git diff --check` (§8).

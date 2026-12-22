@@ -337,6 +337,12 @@ the outcomes the method can return, and an `@Router` that matches the registered
 path. Follow the repository on route names: keep `.Name` where every route has
 one, and do not add names where none exist.
 
+Write each annotation with one space after the tag and one space between its
+fields, such as `// @Summary List orders` and
+`// @Param id path string true "Order ID"`. Do not pad tags or fields into
+aligned columns: the padding breaks on every rename and hides real changes in
+review.
+
 ### API documentation with swaggo
 
 Every HTTP service documents its API with swaggo (`github.com/swaggo/swag` v1,
@@ -359,9 +365,11 @@ uses another generator, or swag v2, keeps it.
 - Generate into `docs/` through one command in the Makefile or README:
 
   ```sh
-  go tool swag fmt
   go tool swag init -g cmd/app/main.go -o docs --parseDependency
   ```
+
+  Do not run `swag fmt`: it pads annotations into the aligned columns the
+  handler rules above forbid.
 
   `--parseDependency` lets swag resolve types through the `domain` import
   alias. Do not add `--useStructName`: it silently merges same-named types
