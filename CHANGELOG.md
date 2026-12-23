@@ -14,6 +14,11 @@ All notable changes to this project are documented here. Releases follow
   adapter-node behind a proxy, and a porting table from Next.js. The installer
   selects it as the `sveltekit` stack from an `@sveltejs/kit` dependency or a
   `svelte.config.*` file, together with JavaScript and TypeScript and Docker.
+- `guidelines/sveltekit.md` §8 adds shared client state: a runes class in
+  `src/lib/state/`, created per request in a layout and provided through
+  `createContext`, because module-level `$state` is shared by every request
+  the server renders. The JavaScript and TypeScript checklist points SvelteKit
+  projects to it instead of Zustand.
 - `guidelines/haikel-go.md` §3 sets up API documentation with swaggo for every
   Go HTTP service: the CLI pinned as a Go tool, general annotations above
   `main`, one generate command, a committed `docs/` checked in CI, and the
@@ -27,6 +32,11 @@ All notable changes to this project are documented here. Releases follow
 
 ### Changed
 
+- TanStack Table guidance targets v9 in `guidelines/nextjs.md` §14 (`useTable`
+  with `tableFeatures`) and `guidelines/sveltekit.md` §8
+  (`@tanstack/svelte-table` and `createTable` with getters), replacing v8's
+  `useReactTable` and the bare `@tanstack/table-core` setup. Repositories on v8
+  keep it until the owner asks to migrate.
 - swaggo annotations use one space after each tag and between fields, never
   aligned columns. The generate command in `guidelines/haikel-go.md` §3 drops
   `swag fmt`, which pads them, and the Go checklist says so.
