@@ -49,7 +49,7 @@ Use these libraries when the task needs the capability:
 | Client state shared across components | Zustand (`zustand` v5)                                     | §12     |
 | Nontrivial forms                      | React Hook Form (`react-hook-form`, `@hookform/resolvers`) | §13     |
 | Runtime validation and inferred types | Zod (`zod`)                                                | §9, §13 |
-| Data tables                           | TanStack Table (`@tanstack/react-table` v8)                | §14     |
+| Data tables                           | TanStack Table (`@tanstack/react-table` v9)                | §14     |
 
 Add a missing library with the repository's package manager when the task first needs it. A repository that already uses another library for the same job, such as Jotai, Redux, SWR, or Formik, keeps it; do not mix two libraries for one job or migrate as part of a feature. Do not reach for these libraries in static content, a one-field interaction, or a server-rendered path where they add machinery without value.
 
@@ -569,28 +569,41 @@ Preserve this dependency direction and keep business workflows out of primitive 
 - Use stable row identifiers; never use array indexes for mutable data.
 - Avoid loading the full dataset for client pagination, ambiguous icon-only actions, and hiding essential columns without another way to access them.
 
-Build data tables with TanStack Table (`@tanstack/react-table`), which is headless; it computes rows and state, and the markup above stays yours.
+Build data tables with TanStack Table v9 (`@tanstack/react-table`), which is headless; it computes rows and state, and the markup above stays yours. A repository on v8 (`useReactTable`) keeps it until the owner asks to migrate; then follow the migration skill shipped in the package (`npx @tanstack/intent@latest install`).
 
-- Type columns as `ColumnDef<Row>[]` and declare them at module scope, or in `useMemo` when they depend on props. A new `columns` or `data` reference on every render makes the table recompute and can loop.
+- Declare `features` with `tableFeatures({ ... })`, listing only the features the table uses (`rowSortingFeature`, `rowPaginationFeature`, `columnFilteringFeature`). Their state and APIs do not exist otherwise.
+- Build columns with `createColumnHelper<typeof features, Row>()`. Keep `features`, `columns`, and the empty-rows fallback at module scope, or in `useMemo` when columns depend on props. A new `columns`, `data`, or `[]` reference on every render invalidates the row models.
 - Set `getRowId` to the row's stable identifier.
-- For server-driven data, set `manualPagination`, `manualSorting`, and `manualFiltering`, pass `rowCount` from the response, and control `pagination`, `sorting`, and `columnFilters` from URL state. Write changes back to the URL in `onPaginationChange`, `onSortingChange`, and `onColumnFiltersChange`, resolving the updater with `functionalUpdate(updater, current)`. The URL change refetches through React Query.
-- Render headers and cells with `flexRender`, and put the `<table>` markup, captions, and empty, loading, and error states around it.
-- Keep the table component in the feature folder with its columns, such as `order-table.tsx`. With React Compiler enabled, `react-hooks/incompatible-library` flags `useReactTable` and the compiler skips that component; keep the table in its own component and do not silence the warning.
+- For server-driven data, set `manualPagination`, `manualSorting`, and `manualFiltering`, pass `rowCount` from the response, and control `pagination`, `sorting`, and `columnFilters` from URL state. Pair each controlled slice in `state` with its change callback (`onPaginationChange`, `onSortingChange`, `onColumnFiltersChange`) and resolve the updater with `functionalUpdate(updater, current)`. The URL change refetches through React Query; pass `query.data?.rows ?? emptyRows` straight to `data` instead of copying it into state.
+- Render headers and cells with `table.FlexRender`, and put the `<table>` markup, captions, and empty, loading, and error states around it. Core-only tables read cells with `row.getAllCells()`; `getVisibleCells()` needs `columnVisibilityFeature`.
+- Keep the table component in the feature folder with its columns, such as `order-table.tsx`.
 
 ```tsx
-const columns: ColumnDef<Order>[] = [
-  { accessorKey: "id", header: "Order" },
-  { accessorKey: "total", header: "Total" },
-];
+const features = tableFeatures({
+  columnFilteringFeature,
+  rowPaginationFeature,
+  rowSortingFeature,
+});
 
-const table = useReactTable({
+const columnHelper = createColumnHelper<typeof features, Order>();
+
+const columns = columnHelper.columns([
+  columnHelper.accessor("id", { header: "Order" }),
+  columnHelper.accessor("total", { header: "Total" }),
+]);
+
+const emptyOrders: Order[] = [];
+
+const table = useTable({
   columns,
-  data: orders,
-  getCoreRowModel: getCoreRowModel(),
+  data: orders ?? emptyOrders,
+  features,
   getRowId: (order) => order.id,
   manualFiltering: true,
   manualPagination: true,
   manualSorting: true,
+  onPaginationChange: (updater) =>
+    setPagination(functionalUpdate(updater, pagination)),
   onSortingChange: (updater) =>
     setSorting(functionalUpdate(updater, sorting)),
   rowCount,

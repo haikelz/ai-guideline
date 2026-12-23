@@ -47,7 +47,7 @@ Use these libraries when the task needs the capability:
 | Shareable filters, tabs, and pages | A typed URL-state helper over `page.url` and `goto` | §8 |
 | Forms | Form actions, with the Zod schema the server also uses | §5 |
 | Runtime validation and inferred types | Zod (`zod`) | §5, §7 |
-| Data tables | TanStack Table (`@tanstack/table-core`) | §8 |
+| Data tables | TanStack Table (`@tanstack/svelte-table` v9) | §8 |
 | Reactive `Map`, `Set`, `URL`, media queries | `svelte/reactivity` | §8 |
 | UI primitives | shadcn-svelte on Bits UI | `design-system.md` |
 | Charts | LayerChart, through the shadcn-svelte chart component | `design-system.md` |
@@ -124,8 +124,87 @@ A repository that already uses another library for the same job keeps it. Do not
 - Read results directly (`query.data`, `query.isPending`, `mutation.isPending`); do not copy them into `$state`.
 - Shareable filters, tabs, and page numbers live in the URL through one typed helper that parses each parameter with a fallback and writes with `goto(url, { replace: true, reset: false })`, which keeps scroll and focus.
 - Use `SvelteMap`, `SvelteSet`, `SvelteURL`, and `MediaQuery` from `svelte/reactivity` when the value is rendered or tracked. A plain `Map`, `Set`, or `URL` that is local bookkeeping and never rendered stays plain, with an ESLint disable comment for `svelte/prefer-svelte-reactivity` that says why.
-- Build data tables on `@tanstack/table-core` with stable column definitions and row IDs; drive server pagination and sorting from URL state.
 - Honor `prefers-reduced-motion` with `MediaQuery` or CSS, and use `svelte/transition` or CSS for motion.
+- Build data tables with `@tanstack/svelte-table` v9 and `createTable`. A repository on v8 or on `@tanstack/table-core` with its own adapter keeps it until the owner asks to migrate.
+  - Declare `features` with `tableFeatures({ ... })`, listing only the features the table uses (`rowSortingFeature`, `rowPaginationFeature`, `columnFilteringFeature`). Their state and APIs do not exist otherwise.
+  - Keep `features`, `columns`, and the empty-rows fallback at module scope or outside reactive work. A new `[]` on every read invalidates the row models.
+  - Pass changing values through getters (`get data()`, `get rowCount()`, and each slice in `state`); a value passed once does not follow later changes.
+  - Set `getRowId` to the row's stable identifier.
+  - For server-driven data, set `manualPagination`, `manualSorting`, and `manualFiltering`, pass `rowCount` from the response, and keep `pagination`, `sorting`, and `columnFilters` in URL state. Write changes back in `onPaginationChange`, `onSortingChange`, and `onColumnFiltersChange` with `functionalUpdate(updater, current)`; the URL change refetches through TanStack Query.
+  - Render with `FlexRender`, and keep the `<table>`, `<caption>`, `<th scope>`, and empty, loading, and error states in the markup.
+
+```svelte
+<script lang="ts">
+  import {
+    createColumnHelper,
+    createTable,
+    FlexRender,
+    functionalUpdate,
+    rowSortingFeature,
+    tableFeatures,
+  } from "@tanstack/svelte-table";
+  import type { SortingState } from "@tanstack/svelte-table";
+
+  import type { Order } from "#lib/schemas/order.js";
+
+  type Props = {
+    onSortingChange: (sorting: SortingState) => void;
+    orders: Order[] | undefined;
+    sorting: SortingState;
+  };
+
+  let { onSortingChange, orders, sorting }: Props = $props();
+
+  const features = tableFeatures({ rowSortingFeature });
+  const columnHelper = createColumnHelper<typeof features, Order>();
+  const columns = columnHelper.columns([
+    columnHelper.accessor("id", { header: "Order" }),
+    columnHelper.accessor("total", { header: "Total" }),
+  ]);
+  const emptyOrders: Order[] = [];
+
+  const table = createTable({
+    columns,
+    get data() {
+      return orders ?? emptyOrders;
+    },
+    features,
+    getRowId: (order) => order.id,
+    manualSorting: true,
+    onSortingChange: (updater) =>
+      onSortingChange(functionalUpdate(updater, sorting)),
+    state: {
+      get sorting() {
+        return sorting;
+      },
+    },
+  });
+</script>
+
+<table>
+  <caption>Orders</caption>
+  <thead>
+    {#each table.getHeaderGroups() as headerGroup (headerGroup.id)}
+      <tr>
+        {#each headerGroup.headers as header (header.id)}
+          <th scope="col">
+            {#if !header.isPlaceholder}<FlexRender {header} />{/if}
+          </th>
+        {/each}
+      </tr>
+    {/each}
+  </thead>
+  <tbody>
+    {#each table.getRowModel().rows as row (row.id)}
+      <tr>
+        {#each row.getAllCells() as cell (cell.id)}
+          <td><FlexRender {cell} /></td>
+        {/each}
+      </tr>
+    {/each}
+  </tbody>
+</table>
+```
 
 ## 9. Security Headers and Content Security Policy
 
@@ -179,7 +258,7 @@ Port behavior, routes, copy, classes, and accessibility unchanged; do not redesi
 | `next/image` | `<img>` with `width`, `height`, `loading`, and `decoding` |
 | `useState`, `useMemo`, `useEffect`, `useRef`, `useId` | `$state`, `$derived`, `$effect`, `bind:this`, `$props.id()` |
 | React Hook Form | Form actions with the same Zod schema |
-| `@tanstack/react-query`, `@tanstack/react-table` | `@tanstack/svelte-query`, `@tanstack/table-core` |
+| `@tanstack/react-query`, `@tanstack/react-table` | `@tanstack/svelte-query`, `@tanstack/svelte-table` |
 | `nuqs` | The URL-state helper (§8) |
 | `motion/react`, `recharts` | `svelte/transition` or CSS, LayerChart |
 | shadcn/ui, Base UI `render` prop | shadcn-svelte, Bits UI `child` snippet |
