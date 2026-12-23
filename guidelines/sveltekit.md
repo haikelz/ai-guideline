@@ -47,6 +47,7 @@ Use these libraries when the task needs the capability:
 | Shareable filters, tabs, and pages | A typed URL-state helper over `page.url` and `goto` | §8 |
 | Forms | Form actions, with the Zod schema the server also uses | §5 |
 | Runtime validation and inferred types | Zod (`zod`) | §5, §7 |
+| Client state shared across components | A runes class in a `.svelte.ts` module, provided through context | §8 |
 | Data tables | TanStack Table (`@tanstack/svelte-table` v9) | §8 |
 | Reactive `Map`, `Set`, `URL`, media queries | `svelte/reactivity` | §8 |
 | UI primitives | shadcn-svelte on Bits UI | `design-system.md` |
@@ -59,7 +60,7 @@ A repository that already uses another library for the same job keeps it. Do not
 - Routes live in `src/routes/` as `+page.svelte`, `+page.server.ts`, `+layout.svelte`, `+layout.server.ts`, `+server.ts`, and `+error.svelte`. A Next.js `route.ts` becomes `+server.ts`.
 - Server-only modules live in `src/lib/server/`. SvelteKit refuses to bundle them into client code; rely on that instead of conventions.
 - Components live in `src/lib/components/<area>/<entity-first-kebab-name>.svelte`, one component per file. Shared non-component code for those components goes in a `.ts` file beside them.
-- Runes logic outside components lives in `.svelte.ts` files: query wrappers in `src/lib/queries/`, other reusable logic in `src/lib/hooks/`. Name TanStack wrappers `createXQuery` and `createXMutation`.
+- Runes logic outside components lives in `.svelte.ts` files: query wrappers in `src/lib/queries/`, shared client state in `src/lib/state/`, other reusable logic in `src/lib/hooks/`. Name TanStack wrappers `createXQuery` and `createXMutation`.
 - Registry code from shadcn-svelte lives in `src/lib/components/ui/` and is edited only as `design-system.md` allows. Formatters and linters skip it.
 - Static files live in `static/`. Import images from `src/lib/assets/` to get hashed URLs.
 - Folders that start with `_` are served like any other folder; SvelteKit has no private folders inside `src/routes/`. Keep finished but switched-off pages outside it, such as `src/disabled-routes/`, and move a folder into `src/routes/` to publish it.
@@ -206,6 +207,57 @@ A repository that already uses another library for the same job keeps it. Do not
 </table>
 ```
 
+### Shared client state
+
+Svelte runes replace Zustand and Svelte stores. Put shared state in a class with `$state` and `$derived` fields in `src/lib/state/<name>.svelte.ts`, with its actions as methods.
+
+The server evaluates a module once per process, so `$state` at module scope is shared by every request it renders: one user's cart appears in the next user's page.
+
+- State that holds user, tenant, or server-provided data MUST be created per request: construct it in the root or nearest layout and provide it with `createContext` from `svelte` (`setContext` and `getContext` before Svelte 5.40). Read it with the getter in components below that layout.
+- Module-level `$state` is only for browser-only UI state that server rendering never writes, such as a sidebar toggle.
+- The root layout survives client-side navigation, so clear user state on logout and tenant changes, or reload the page.
+- Seed state from `load` data inside `untrack`, so the layout reads it once on purpose without a `state_referenced_locally` warning.
+- Keep server data in TanStack Query or `load` data, not copied into shared state.
+
+```ts
+// src/lib/state/cart.svelte.ts
+import { createContext } from "svelte";
+
+export class Cart {
+  itemIds = $state<string[]>([]);
+  count = $derived(this.itemIds.length);
+
+  constructor(itemIds: string[]) {
+    this.itemIds = itemIds;
+  }
+
+  add(itemId: string) {
+    this.itemIds.push(itemId);
+  }
+
+  clear() {
+    this.itemIds = [];
+  }
+}
+
+export const [getCart, setCart] = createContext<Cart>();
+```
+
+```svelte
+<!-- src/routes/+layout.svelte -->
+<script lang="ts">
+  import { untrack } from "svelte";
+
+  import { Cart, setCart } from "#lib/state/cart.svelte.js";
+
+  let { children, data } = $props();
+
+  setCart(new Cart(untrack(() => data.cartItemIds)));
+</script>
+
+{@render children()}
+```
+
 ## 9. Security Headers and Content Security Policy
 
 - Configure CSP through the `csp` option with `mode: "auto"`. SvelteKit adds a nonce or hash to every script it renders, so `script-src` needs no `'unsafe-inline'`. Add `'unsafe-eval'` only in development, where Vite needs it.
@@ -259,6 +311,7 @@ Port behavior, routes, copy, classes, and accessibility unchanged; do not redesi
 | `useState`, `useMemo`, `useEffect`, `useRef`, `useId` | `$state`, `$derived`, `$effect`, `bind:this`, `$props.id()` |
 | React Hook Form | Form actions with the same Zod schema |
 | `@tanstack/react-query`, `@tanstack/react-table` | `@tanstack/svelte-query`, `@tanstack/svelte-table` |
+| Zustand store and its provider | A runes class provided through context (§8) |
 | `nuqs` | The URL-state helper (§8) |
 | `motion/react`, `recharts` | `svelte/transition` or CSS, LayerChart |
 | shadcn/ui, Base UI `render` prop | shadcn-svelte, Bits UI `child` snippet |

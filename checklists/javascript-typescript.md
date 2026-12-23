@@ -21,7 +21,8 @@ section when the line is not enough.
   meaning; spread props go last (§2).
 - **State ownership.** TanStack Query for server state, React Hook Form with
   Zod for nontrivial forms, TanStack Table for data tables, URL state for
-  shareable filters, Zustand for shared client state, and no server state
+  shareable filters, Zustand for shared client state (in SvelteKit, a runes
+  class provided through context, `sveltekit.md` §8), and no server state
   copied into a store (`.agents/preferences.md` §4).
 - **Typed boundaries.** Parse external data with a schema at the boundary and
   infer types from it instead of casting (§3).
